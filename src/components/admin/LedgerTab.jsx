@@ -461,21 +461,21 @@ export default function LedgerTab({
                           </div>
                         )}
                         {tx.note && <p style={{ fontSize: '0.65rem', color: '#ff8787', margin: '0.2rem 0 0 0' }}>{tx.note}</p>}
-                        {((tx.bonusPercent && tx.bonusPercent > 0) || (tx.note && String(tx.note).includes('Halloween Bonus'))) && (
+                        {tx.bonusPercent && tx.bonusPercent > 0 && (
                           <div style={{
                             marginTop: '0.25rem',
-                            background: 'linear-gradient(135deg, rgba(255, 117, 24, 0.22) 0%, rgba(147, 51, 234, 0.22) 100%)',
-                            border: '1px solid rgba(255, 117, 24, 0.55)',
+                            background: 'rgba(255, 200, 0, 0.12)',
+                            border: '1px solid rgba(255, 200, 0, 0.35)',
                             borderRadius: '6px',
                             padding: '0.2rem 0.45rem',
                             fontSize: '0.68rem',
                             fontWeight: 800,
-                            color: '#ff9d42',
+                            color: '#fcd34d',
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: '0.35rem'
                           }}>
-                            <span>🎃 {tx.bonusName || 'Halloween Bonus'} (+{tx.bonusPercent || 150}%)</span>
+                            <span>{tx.bonusName || 'Deposit bonus'} (+{tx.bonusPercent}%)</span>
                             {tx.totalCoins ? <span style={{ color: '#fff', fontWeight: 900 }}>➔ {tx.totalCoins} Coins</span> : ''}
                           </div>
                         )}

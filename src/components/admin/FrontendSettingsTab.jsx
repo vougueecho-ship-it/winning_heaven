@@ -34,14 +34,15 @@ export default function FrontendSettingsTab({ adminUser }) {
   const [withdrawTier1MinDeposit, setWithdrawTier1MinDeposit] = useState(5);
   const [withdrawTier1MaxDeposit, setWithdrawTier1MaxDeposit] = useState(50);
 
-  // Halloween Settings
-  const [halloweenActive, setHalloweenActive] = useState(true);
-  const [halloweenBonus1, setHalloweenBonus1] = useState(150);
-  const [halloweenBonus2, setHalloweenBonus2] = useState(100);
-  const [halloweenBonus3, setHalloweenBonus3] = useState(200);
-  const [halloweenBonus1Name, setHalloweenBonus1Name] = useState('Jackpot Pumpkin');
-  const [halloweenBonus2Name, setHalloweenBonus2Name] = useState('Phantom Fortune');
-  const [halloweenBonus3Name, setHalloweenBonus3Name] = useState('Vampire Vault');
+  const [christmasActive, setChristmasActive] = useState(true);
+  const [christmasLoginBgUrl, setChristmasLoginBgUrl] = useState('/christmas_login_hero.jpg');
+  const [christmasHeroImage, setChristmasHeroImage] = useState('/christmas_casino_hero.jpg');
+  const [christmasOffers, setChristmasOffers] = useState([
+    { id: 1, name: 'Santa Surprise', percent: 120, icon: '🎅', image: '/christmas_offer_santa.jpg' },
+    { id: 2, name: 'North Pole Reload', percent: 100, icon: '🎁', image: '/christmas_offer_gift.jpg' },
+    { id: 3, name: 'Snowfall Jackpot', percent: 150, icon: '⭐', image: '/christmas_offer_jackpot.jpg' }
+  ]);
+
   const [withdrawTier1Basis, setWithdrawTier1Basis] = useState('coins');
   const [withdrawTier2Basis, setWithdrawTier2Basis] = useState('deposit');
   const [withdrawCalculationBasis, setWithdrawCalculationBasis] = useState('');
@@ -76,12 +77,13 @@ export default function FrontendSettingsTab({ adminUser }) {
   const [cashoutNotice, setCashoutNotice] = useState('Standard cashout processing hours: 24/7 Instant Processing');
   const [announcements, setAnnouncements] = useState([
     {
-      title: 'WELCOME TO WINNING HEAVEN',
-      subtitle: 'Experience 100% Instant Deposit Bonuses & VIP Rewards Daily!',
-      cta: 'DEPOSIT NOW',
-      action: 'deposit',
-      badge: 'PROMO ACTIVE',
-      bg: 'linear-gradient(135deg, rgba(20,16,40,0.95) 0%, rgba(10,12,24,0.95) 100%)'
+      title: '🎄 CHRISTMAS CASHOUT FEST',
+      subtitle: 'Santa-approved deposit matches, festive reload bonuses & instant 24/7 cashouts!',
+      cta: 'VIEW OFFERS',
+      action: 'christmas',
+      badge: 'HOLIDAY LIVE',
+      bg: 'linear-gradient(135deg, rgba(20,16,40,0.95) 0%, rgba(10,12,24,0.95) 100%)',
+      imageUrl: '/christmas_casino_hero.jpg'
     },
     {
       title: 'VIP REFERRAL REWARDS',
@@ -90,6 +92,14 @@ export default function FrontendSettingsTab({ adminUser }) {
       action: 'referrals',
       badge: 'UNLIMITED CASH',
       bg: 'linear-gradient(135deg, rgba(14,24,36,0.95) 0%, rgba(6,12,20,0.95) 100%)'
+    },
+    {
+      title: '🎁 $3 FREEPLAY BONUS TASK',
+      subtitle: 'Move our verification email from Spam to Inbox, upload proof, and get $3 instant credits!',
+      cta: 'CLAIM $3 FREEPLAY',
+      action: 'freeplay',
+      badge: 'TASK REWARD',
+      bg: 'linear-gradient(135deg, rgba(28,18,50,0.95) 0%, rgba(10,14,32,0.95) 100%)'
     }
   ]);
 
@@ -166,14 +176,12 @@ export default function FrontendSettingsTab({ adminUser }) {
       setWithdrawRequireGameScreenshot(s.withdrawRequireGameScreenshot === true);
       setWithdrawRequireTagQrScreenshot(s.withdrawRequireTagQrScreenshot !== false);
 
-      // Halloween settings load
-      setHalloweenActive(s.halloweenActive !== false);
-      setHalloweenBonus1(s.halloweenBonus1 !== undefined ? s.halloweenBonus1 : 150);
-      setHalloweenBonus2(s.halloweenBonus2 !== undefined ? s.halloweenBonus2 : 100);
-      setHalloweenBonus3(s.halloweenBonus3 !== undefined ? s.halloweenBonus3 : 200);
-      setHalloweenBonus1Name(s.halloweenBonus1Name || 'Jackpot Pumpkin');
-      setHalloweenBonus2Name(s.halloweenBonus2Name || 'Phantom Fortune');
-      setHalloweenBonus3Name(s.halloweenBonus3Name || 'Vampire Vault');
+      setChristmasActive(s.christmasActive !== false);
+      setChristmasLoginBgUrl(s.christmasLoginBgUrl || '/christmas_login_hero.jpg');
+      setChristmasHeroImage(s.christmasHeroImage || '/christmas_casino_hero.jpg');
+      if (Array.isArray(s.christmasOffers) && s.christmasOffers.length > 0) {
+        setChristmasOffers(s.christmasOffers);
+      }
 
       setWithdrawNotice(s.withdrawNotice || 'Fastest Withdrawals inside 5 Minutes!');
       setCashoutNotice(s.cashoutNotice || 'Standard cashout processing hours: 24/7 Instant Processing');
@@ -375,13 +383,16 @@ export default function FrontendSettingsTab({ adminUser }) {
         withdrawNotice,
         cashoutNotice,
         announcements,
-        halloweenActive,
-        halloweenBonus1: Number(halloweenBonus1),
-        halloweenBonus2: Number(halloweenBonus2),
-        halloweenBonus3: Number(halloweenBonus3),
-        halloweenBonus1Name,
-        halloweenBonus2Name,
-        halloweenBonus3Name,
+        christmasActive,
+        christmasLoginBgUrl,
+        christmasHeroImage,
+        christmasOffers: christmasOffers.map((o, i) => ({
+          id: Number(o.id ?? i + 1),
+          name: String(o.name || ''),
+          percent: Number(o.percent) || 0,
+          icon: String(o.icon || '🎁'),
+          image: String(o.image || '')
+        })),
         infoPageEnabled,
         infoShowOnAuth,
         infoShowOnLobby,
@@ -521,7 +532,7 @@ export default function FrontendSettingsTab({ adminUser }) {
       }}>
         {[
           { key: 'banners', label: 'Hero Banners & Promos', icon: 'fa-rectangle-ad' },
-          { key: 'halloween', label: '🎃 Halloween Bonanza', icon: 'fa-ghost' },
+          { key: 'christmas', label: '🎄 Christmas Season', icon: 'fa-snowflake' },
           { key: 'rules', label: 'Game Rules & Limits', icon: 'fa-scale-balanced' },
           { key: 'apps', label: 'Mobile App Links', icon: 'fa-mobile-screen-button' },
           { key: 'branding', label: 'Branding & Audio', icon: 'fa-photo-film' },
@@ -588,172 +599,49 @@ export default function FrontendSettingsTab({ adminUser }) {
       ) : (
         <form onSubmit={handleSave} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
           
-          {/* TAB: HALLOWEEN EVENT & BONUSES */}
-          {activeSubtab === 'halloween' && (
+          {activeSubtab === 'christmas' && (
             <section style={{
-              background: 'linear-gradient(135deg, rgba(20, 10, 36, 0.9) 0%, rgba(10, 14, 28, 0.9) 100%)',
-              backdropFilter: 'blur(20px)',
-              border: '1.5px solid rgba(255, 117, 24, 0.45)',
+              background: 'linear-gradient(135deg, rgba(12, 18, 32, 0.95) 0%, rgba(28, 8, 12, 0.9) 100%)',
+              border: '1.5px solid rgba(248, 113, 113, 0.35)',
               borderRadius: '20px',
               padding: '1.75rem',
-              boxShadow: '0 8px 30px rgba(0,0,0,0.6), 0 0 25px rgba(255, 117, 24, 0.2)',
               display: 'flex',
               flexDirection: 'column',
-              gap: '1.5rem'
+              gap: '1.25rem'
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem', borderBottom: '1px solid rgba(255, 117, 24, 0.25)', paddingBottom: '1rem' }}>
+              <h3 style={{ margin: 0, color: '#fecaca', fontWeight: 900, fontSize: '1.2rem' }}>🎄 Christmas Theme & Offers</h3>
+              <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                Snow, Santa images, lobby offers, and login background. Upload new art to <code>/public</code> and paste paths below.
+              </p>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', cursor: 'pointer' }}>
+                <input type="checkbox" checked={christmasActive} onChange={(e) => setChristmasActive(e.target.checked)} />
+                <span style={{ fontWeight: 800, color: christmasActive ? '#4ade80' : '#94a3b8' }}>
+                  {christmasActive ? 'Christmas ACTIVE site-wide' : 'Christmas DISABLED'}
+                </span>
+              </label>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem' }}>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '1.25rem', color: '#ff7518', display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 900 }}>
-                    <span>🎃 Halloween Season Event & Bonus Multipliers</span>
-                  </h3>
-                  <p style={{ margin: '0.35rem 0 0 0', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
-                    Set exact bonus percentages for all 3 mystery rewards and toggle the event in the player lobby.
-                  </p>
+                  <label style={{ fontSize: '0.72rem', fontWeight: 800, color: '#94a3b8' }}>Login background URL</label>
+                  <input type="text" value={christmasLoginBgUrl} onChange={(e) => setChristmasLoginBgUrl(e.target.value)} style={{ width: '100%', marginTop: '0.35rem', padding: '0.6rem', borderRadius: '10px', background: '#0a0e1a', border: '1px solid rgba(255,255,255,0.12)', color: '#fff' }} />
                 </div>
-                {/* Enable Toggle */}
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', cursor: 'pointer', background: 'rgba(255, 117, 24, 0.15)', border: '1px solid rgba(255, 117, 24, 0.35)', padding: '0.45rem 0.85rem', borderRadius: '10px' }}>
-                  <input
-                    type="checkbox"
-                    checked={halloweenActive}
-                    onChange={(e) => setHalloweenActive(e.target.checked)}
-                    style={{ width: '18px', height: '18px', accentColor: '#ff7518' }}
-                  />
-                  <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#ff9d42' }}>
-                    {halloweenActive ? 'Event ACTIVE in Lobby' : 'Event DISABLED'}
-                  </span>
-                </label>
-              </div>
-
-              {/* 3 Mystery Reward Percentage Cards */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.2rem' }}>
-                {/* Pumpkin 1 */}
-                <div style={{ background: 'rgba(0,0,0,0.45)', border: '1px solid rgba(255, 117, 24, 0.35)', borderRadius: '14px', padding: '1.25rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.85rem' }}>
-                    <span style={{ fontSize: '2rem' }}>🎃</span>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#fff' }}>Reward 1: Most Popular</div>
-                      <input
-                        type="text"
-                        value={halloweenBonus1Name}
-                        onChange={(e) => setHalloweenBonus1Name(e.target.value)}
-                        placeholder="e.g. Jackpot Pumpkin"
-                        style={{ width: '100%', background: 'transparent', border: 'none', borderBottom: '1px dashed #ff7518', color: '#ff9d42', fontSize: '0.82rem', fontWeight: 700, outline: 'none' }}
-                      />
-                    </div>
-                  </div>
-                  <label style={{ display: 'block', fontSize: '0.75rem', color: '#cbd5e1', marginBottom: '0.35rem', fontWeight: 700 }}>
-                    Deposit Match Bonus Percentage (%)
-                  </label>
-                  <div style={{ position: 'relative' }}>
-                    <input
-                      type="number"
-                      min="0"
-                      max="1000"
-                      value={halloweenBonus1}
-                      onChange={(e) => setHalloweenBonus1(e.target.value)}
-                      style={{ width: '100%', background: '#000', border: '1.5px solid #ff7518', borderRadius: '10px', padding: '0.65rem 2rem 0.65rem 0.85rem', color: '#ffa200', fontSize: '1.15rem', fontWeight: 900, outline: 'none', boxSizing: 'border-box' }}
-                    />
-                    <span style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', color: '#ff7518', fontWeight: 800 }}>%</span>
-                  </div>
-                  <p style={{ margin: '0.5rem 0 0 0', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                    Example: Player deposits $50 ➔ receives {50 * (1 + (Number(halloweenBonus1) || 0) / 100)} Coins.
-                  </p>
-                </div>
-
-                {/* Pumpkin 2 */}
-                <div style={{ background: 'rgba(0,0,0,0.45)', border: '1px solid rgba(168, 85, 247, 0.35)', borderRadius: '14px', padding: '1.25rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.85rem' }}>
-                    <span style={{ fontSize: '2rem' }}>👻</span>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#fff' }}>Reward 2: Lucky Ghost</div>
-                      <input
-                        type="text"
-                        value={halloweenBonus2Name}
-                        onChange={(e) => setHalloweenBonus2Name(e.target.value)}
-                        placeholder="e.g. Phantom Fortune"
-                        style={{ width: '100%', background: 'transparent', border: 'none', borderBottom: '1px dashed #a855f7', color: '#c084fc', fontSize: '0.82rem', fontWeight: 700, outline: 'none' }}
-                      />
-                    </div>
-                  </div>
-                  <label style={{ display: 'block', fontSize: '0.75rem', color: '#cbd5e1', marginBottom: '0.35rem', fontWeight: 700 }}>
-                    Deposit Match Bonus Percentage (%)
-                  </label>
-                  <div style={{ position: 'relative' }}>
-                    <input
-                      type="number"
-                      min="0"
-                      max="1000"
-                      value={halloweenBonus2}
-                      onChange={(e) => setHalloweenBonus2(e.target.value)}
-                      style={{ width: '100%', background: '#000', border: '1.5px solid #a855f7', borderRadius: '10px', padding: '0.65rem 2rem 0.65rem 0.85rem', color: '#c084fc', fontSize: '1.15rem', fontWeight: 900, outline: 'none', boxSizing: 'border-box' }}
-                    />
-                    <span style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', color: '#a855f7', fontWeight: 800 }}>%</span>
-                  </div>
-                  <p style={{ margin: '0.5rem 0 0 0', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                    Example: Player deposits $50 ➔ receives {50 * (1 + (Number(halloweenBonus2) || 0) / 100)} Coins.
-                  </p>
-                </div>
-
-                {/* Pumpkin 3 */}
-                <div style={{ background: 'rgba(0,0,0,0.45)', border: '1px solid rgba(255, 200, 0, 0.35)', borderRadius: '14px', padding: '1.25rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.85rem' }}>
-                    <span style={{ fontSize: '2rem' }}>🦇</span>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#fff' }}>Reward 3: VIP High Roller</div>
-                      <input
-                        type="text"
-                        value={halloweenBonus3Name}
-                        onChange={(e) => setHalloweenBonus3Name(e.target.value)}
-                        placeholder="e.g. Vampire Vault"
-                        style={{ width: '100%', background: 'transparent', border: 'none', borderBottom: '1px dashed var(--gold-primary)', color: 'var(--gold-primary)', fontSize: '0.82rem', fontWeight: 700, outline: 'none' }}
-                      />
-                    </div>
-                  </div>
-                  <label style={{ display: 'block', fontSize: '0.75rem', color: '#cbd5e1', marginBottom: '0.35rem', fontWeight: 700 }}>
-                    Deposit Match Bonus Percentage (%)
-                  </label>
-                  <div style={{ position: 'relative' }}>
-                    <input
-                      type="number"
-                      min="0"
-                      max="1000"
-                      value={halloweenBonus3}
-                      onChange={(e) => setHalloweenBonus3(e.target.value)}
-                      style={{ width: '100%', background: '#000', border: '1.5px solid var(--gold-primary)', borderRadius: '10px', padding: '0.65rem 2rem 0.65rem 0.85rem', color: 'var(--gold-primary)', fontSize: '1.15rem', fontWeight: 900, outline: 'none', boxSizing: 'border-box' }}
-                    />
-                    <span style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--gold-primary)', fontWeight: 800 }}>%</span>
-                  </div>
-                  <p style={{ margin: '0.5rem 0 0 0', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                    Example: Player deposits $50 ➔ receives {50 * (1 + (Number(halloweenBonus3) || 0) / 100)} Coins.
-                  </p>
+                <div>
+                  <label style={{ fontSize: '0.72rem', fontWeight: 800, color: '#94a3b8' }}>Lobby offers hero image</label>
+                  <input type="text" value={christmasHeroImage} onChange={(e) => setChristmasHeroImage(e.target.value)} style={{ width: '100%', marginTop: '0.35rem', padding: '0.6rem', borderRadius: '10px', background: '#0a0e1a', border: '1px solid rgba(255,255,255,0.12)', color: '#fff' }} />
                 </div>
               </div>
-
-              {/* Save Button */}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '1rem', borderTop: '1px solid rgba(255, 117, 24, 0.2)' }}>
-                <button
-                  type="button"
-                  onClick={handleSave}
-                  disabled={isSaving}
-                  style={{
-                    background: 'linear-gradient(135deg, #ff7518 0%, #ff4500 100%)',
-                    color: '#fff',
-                    border: 'none',
-                    borderRadius: '12px',
-                    padding: '0.75rem 1.75rem',
-                    fontSize: '0.9rem',
-                    fontWeight: 900,
-                    cursor: isSaving ? 'wait' : 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.5rem',
-                    boxShadow: '0 4px 20px rgba(255, 117, 24, 0.4)'
-                  }}
-                >
-                  <i className={isSaving ? "fa-solid fa-spinner fa-spin" : "fa-solid fa-check"} />
-                  <span>{isSaving ? 'Saving Settings...' : 'Save Halloween Settings'}</span>
-                </button>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                {christmasOffers.map((offer, idx) => (
+                  <div key={offer.id ?? idx} style={{ background: 'rgba(0,0,0,0.35)', border: '1px solid rgba(251,191,36,0.25)', borderRadius: '14px', padding: '1rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.65rem' }}>
+                    <input type="text" placeholder="Name" value={offer.name} onChange={(e) => { const next = [...christmasOffers]; next[idx] = { ...next[idx], name: e.target.value }; setChristmasOffers(next); }} style={{ padding: '0.55rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.12)', background: '#060914', color: '#fff' }} />
+                    <input type="number" placeholder="%" value={offer.percent} onChange={(e) => { const next = [...christmasOffers]; next[idx] = { ...next[idx], percent: e.target.value }; setChristmasOffers(next); }} style={{ padding: '0.55rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.12)', background: '#060914', color: '#fff' }} />
+                    <input type="text" placeholder="Icon emoji" value={offer.icon} onChange={(e) => { const next = [...christmasOffers]; next[idx] = { ...next[idx], icon: e.target.value }; setChristmasOffers(next); }} style={{ padding: '0.55rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.12)', background: '#060914', color: '#fff' }} />
+                    <input type="text" placeholder="Image URL (optional)" value={offer.image || ''} onChange={(e) => { const next = [...christmasOffers]; next[idx] = { ...next[idx], image: e.target.value }; setChristmasOffers(next); }} style={{ padding: '0.55rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.12)', background: '#060914', color: '#fff' }} />
+                  </div>
+                ))}
               </div>
+              <button type="button" onClick={handleSave} disabled={isSaving} className="submit-btn" style={{ alignSelf: 'flex-end', margin: 0 }}>
+                {isSaving ? 'Saving…' : 'Save Christmas Settings'}
+              </button>
             </section>
           )}
 
@@ -962,6 +850,28 @@ export default function FrontendSettingsTab({ adminUser }) {
                           }}
                         />
                       </div>
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 800, color: 'rgba(255,255,255,0.7)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '0.35rem' }}>
+                        Slide art URL (optional, 4:3 e.g. 800×600 — full image, no crop)
+                      </label>
+                      <input
+                        type="text"
+                        value={promo.imageUrl || ''}
+                        onChange={(e) => updateAnnouncement(idx, 'imageUrl', e.target.value)}
+                        placeholder="/christmas_casino_hero.jpg"
+                        style={{
+                          width: '100%',
+                          background: 'rgba(10, 14, 28, 0.95)',
+                          border: '1.5px solid rgba(255, 215, 0, 0.22)',
+                          borderRadius: '12px',
+                          padding: '0.65rem 0.85rem',
+                          color: '#fff',
+                          fontSize: '0.88rem',
+                          outline: 'none'
+                        }}
+                      />
                     </div>
                   </div>
                 ))}

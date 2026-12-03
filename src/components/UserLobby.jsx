@@ -27,10 +27,14 @@ import LivePayoutsMarquee from './player/LivePayoutsMarquee';
 import SubscribePromptModal from './player/SubscribePromptModal';
 import PlayerPromoModal from './player/PlayerPromoModal';
 import FreeplayTaskModal from './player/FreeplayTaskModal';
-import HalloweenEventSection from './player/HalloweenEventSection';
 import { PlayerDepositModal, PlayerWithdrawModal, PlayerGameAccountModal } from './player/PlayerModals';
 import { canShowClaimRemainderButton } from '../lib/remainderClaim';
 import { mergeDepositGatewaysForPlayer } from '../lib/depositGateways';
+import PlayerHeroBanner from './player/PlayerHeroBanner';
+import ChristmasSnowfall from './player/ChristmasSnowfall';
+import ChristmasOffersModal from './player/ChristmasOffersModal';
+import ChristmasHolidayBar from './player/ChristmasHolidayBar';
+import ChristmasSiteBackdrop from './player/ChristmasSiteBackdrop';
 
 export default function UserLobby({
   games = [],
@@ -59,6 +63,19 @@ export default function UserLobby({
     () => mergeDepositGatewaysForPlayer(gateways, frontendSettings),
     [gateways, frontendSettings]
   );
+
+  const christmasActive = frontendSettings?.christmasActive !== false;
+  const [christmasOffersOpen, setChristmasOffersOpen] = useState(false);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (christmasActive) {
+      document.body.classList.add('christmas-season-active');
+    } else {
+      document.body.classList.remove('christmas-season-active');
+    }
+    return () => document.body.classList.remove('christmas-season-active');
+  }, [christmasActive]);
 
   // Navigation State ('main' | 'deposit' | 'withdraw' | 'history' | 'referrals' | 'profile' | 'game_hub')
   const [activeTab, setActiveTab] = useState(initialTab || 'main');
@@ -335,7 +352,8 @@ export default function UserLobby({
   };
 
   return (
-    <div className="player-shell-container">
+    <div className={`player-shell-container${christmasActive ? ' lobby-christmas-active' : ''}`}>
+      {christmasActive && <ChristmasSnowfall active />}
       {/* Offline Banner Indicator */}
       <OfflineBanner />
 
@@ -362,6 +380,13 @@ export default function UserLobby({
 
       {/* Right Side Scrollable Page View (Navbar + Content Pane + Footer) */}
       <div className="player-right-wrapper">
+        {christmasActive && (
+          <ChristmasSiteBackdrop
+            scope="lobby"
+            imageUrl={frontendSettings?.christmasHeroImage || '/christmas_casino_hero.jpg'}
+            active
+          />
+        )}
         <PlayerNavbar
           currentUser={currentUser}
           onRefresh={onRefresh}
@@ -387,6 +412,22 @@ export default function UserLobby({
               <div style={{ display: activeTab === 'main' ? 'block' : 'none' }}>
                 {/* 12-Card Live Approved Cashout Stream Marquee Ticker */}
                 <LivePayoutsMarquee liveTransactions={transactions} />
+
+                <PlayerHeroBanner
+                  frontendSettings={frontendSettings}
+                  christmasActive={christmasActive}
+                  onOpenDeposit={() => handleOpenDepositForGame('')}
+                  onOpenChristmas={() => setChristmasOffersOpen(true)}
+                  onOpenReferrals={() => handleSelectTab('referrals')}
+                  onOpenFreeplay={() => handleRequestFreeplayForGame('')}
+                />
+
+                {christmasActive && (
+                  <ChristmasHolidayBar
+                    frontendSettings={frontendSettings}
+                    onOpen={() => setChristmasOffersOpen(true)}
+                  />
+                )}
 
                 {/* Sleek VIP Bonus Strip — Informs player of all bonuses without large messy banner boxes */}
                 <button
@@ -453,39 +494,7 @@ export default function UserLobby({
                     <i className="fa-solid fa-chevron-right bonus-strip-arrow" />
                   </div>
 
-                  <div
-                    className="bonus-strip-item"
-                    style={{
-                      background: 'linear-gradient(135deg, rgba(255, 117, 24, 0.12) 0%, rgba(147, 51, 234, 0.12) 100%)',
-                      border: '1px solid rgba(255, 117, 24, 0.35)'
-                    }}
-                    onClick={() => {
-                      const el = document.querySelector('.halloween-event-card');
-                      if (el) el.scrollIntoView({ behavior: 'smooth' });
-                      else handleOpenDepositForGame('');
-                    }}
-                    role="button"
-                    tabIndex={0}
-                  >
-                    <div className="bonus-strip-icon" style={{ background: 'rgba(255, 117, 24, 0.25)', color: '#ff7518', fontSize: '1.1rem' }}>
-                      🎃
-                    </div>
-                    <div className="bonus-strip-info">
-                      <span className="bonus-strip-badge" style={{ background: '#ff7518', color: '#000', fontWeight: 900 }}>HALLOWEEN</span>
-                      <span className="bonus-strip-text"><strong style={{ color: '#ffa200' }}>150% Match</strong> + Trick/Treat</span>
-                    </div>
-                    <i className="fa-solid fa-chevron-right bonus-strip-arrow" style={{ color: '#ff7518' }} />
-                  </div>
                 </div>
-
-                {/* Halloween Spooktacular 2026 Event & Mystery Rewards Section */}
-                <HalloweenEventSection
-                  currentUser={currentUser}
-                  onOpenDeposit={() => handleOpenDepositForGame('')}
-                  onOpenAuth={(tab) => onOpenAuthModal && onOpenAuthModal(tab)}
-                  showToast={showToast}
-                  frontendSettings={frontendSettings}
-                />
 
                 {/* Game Catalog & Categories */}
                 <GameGrid
@@ -728,6 +737,18 @@ export default function UserLobby({
         />
       )}
 
+      {christmasActive && (
+        <ChristmasOffersModal
+          isOpen={christmasOffersOpen}
+          onClose={() => setChristmasOffersOpen(false)}
+          frontendSettings={frontendSettings}
+          currentUser={currentUser}
+          onOpenDeposit={() => handleOpenDepositForGame('')}
+          onOpenAuth={(tab) => onOpenAuthModal && onOpenAuthModal(tab)}
+          showToast={showToast}
+        />
+      )}
+
       <style jsx>{`
         .player-shell-container {
           min-height: 100vh;
@@ -736,6 +757,7 @@ export default function UserLobby({
           color: var(--text-light);
           display: flex;
           position: relative;
+          z-index: 1;
         }
         .player-right-wrapper {
           flex: 1;
@@ -745,6 +767,11 @@ export default function UserLobby({
           display: flex;
           flex-direction: column;
           position: relative;
+          isolation: isolate;
+        }
+        .player-right-wrapper > :not(.christmas-site-backdrop) {
+          position: relative;
+          z-index: 1;
         }
         @media (min-width: 1025px) {
           .player-right-wrapper {
@@ -904,6 +931,9 @@ export default function UserLobby({
             scrollbar-width: none;
           }
           .lobby-bonus-strip::-webkit-scrollbar {
+            display: none;
+          }
+          .bonus-strip-item.referral {
             display: none;
           }
           .bonus-strip-item {

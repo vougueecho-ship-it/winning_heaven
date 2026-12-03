@@ -33,17 +33,15 @@ export default function DirectChatDepositModal({
   // Game & Coins
   const [games, setGames] = useState([]);
   const [selectedGameTitle, setSelectedGameTitle] = useState('');
-  const [bonusPreset, setBonusPreset] = useState('halloween'); // 'halloween' | '100' | '50' | 'none' | 'custom'
+  const [bonusPreset, setBonusPreset] = useState('100'); // '100' | '50' | 'none' | 'custom'
   const [customBonusAmount, setCustomBonusAmount] = useState('0');
-  const [coinsLoaded, setCoinsLoaded] = useState('125'); // 50 + 150% = 125
+  const [coinsLoaded, setCoinsLoaded] = useState('100'); // 50 + 100% = 100
   
   // Game Credentials
   const [gameUsername, setGameUsername] = useState('');
   const [gamePassword, setGamePassword] = useState('');
   const [isExistingAccount, setIsExistingAccount] = useState(false);
   const [checkingAccount, setCheckingAccount] = useState(false);
-  const [playerClaimedBonus, setPlayerClaimedBonus] = useState(null);
-  
   // Receipt
   const [postToChat, setPostToChat] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -52,10 +50,7 @@ export default function DirectChatDepositModal({
   const calculateCoins = (amtStr, preset, customBonusStr) => {
     const amt = parseFloat(amtStr) || 0;
     let bonus = 0;
-    if (preset === 'halloween') {
-      const pct = (playerClaimedBonus?.bonusPercent ? playerClaimedBonus.bonusPercent : 150) / 100;
-      bonus = amt * pct;
-    } else if (preset === '100') {
+    if (preset === '100') {
       bonus = amt * 1.0;
     } else if (preset === '50') {
       bonus = amt * 0.5;
@@ -121,7 +116,7 @@ export default function DirectChatDepositModal({
     };
   }, [isOpen, adminUser?.distributorId]);
 
-  // Fetch games list & player active Halloween bonus
+  // Fetch games list
   useEffect(() => {
     if (!isOpen) return;
     fetch('/api/games')
@@ -135,21 +130,7 @@ export default function DirectChatDepositModal({
         }
       })
       .catch((err) => console.error('Error fetching games:', err));
-
-    if (playerEmail) {
-      fetch(`/api/halloween/claim?email=${encodeURIComponent(playerEmail)}`)
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.success && data.claimedBonus) {
-            setPlayerClaimedBonus(data.claimedBonus);
-            if (data.claimedBonus.bonusPercent) {
-              setBonusPreset('halloween');
-            }
-          }
-        })
-        .catch((err) => console.error('Error fetching player claimed Halloween bonus:', err));
-    }
-  }, [isOpen, selectedGameTitle, playerEmail]);
+  }, [isOpen, selectedGameTitle]);
 
   // Handle gateway change - auto populates gateway tag/handle from admin settings
   const handleSelectGateway = (gwName) => {
@@ -245,7 +226,7 @@ export default function DirectChatDepositModal({
           senderTag,
           gameTitle: selectedGameTitle,
           coinsLoaded: coins,
-          bonusPercent: bonusPreset === 'halloween' ? 150 : (bonusPreset === '100' ? 100 : (bonusPreset === '50' ? 50 : 0)),
+          bonusPercent: bonusPreset === '100' ? 100 : (bonusPreset === '50' ? 50 : 0),
           bonusAmount: Math.max(0, coins - amt),
           gameUsername,
           gamePassword,
@@ -655,9 +636,6 @@ export default function DirectChatDepositModal({
                       boxSizing: 'border-box'
                     }}
                   >
-                    <option value="halloween" style={{ background: '#0b0f1e', color: '#ff7518' }}>
-                      🎃 {playerClaimedBonus?.bonusPercent ? `${playerClaimedBonus.bonusPercent}% ${playerClaimedBonus.name || 'Halloween'} (Claimed)` : '150% Halloween Match'}
-                    </option>
                     <option value="100" style={{ background: '#0b0f1e', color: '#ffc800' }}>100% Match (Double Coins)</option>
                     <option value="50" style={{ background: '#0b0f1e', color: '#fff' }}>50% Reload Bonus</option>
                     <option value="none" style={{ background: '#0b0f1e', color: '#fff' }}>No Bonus (1:1)</option>

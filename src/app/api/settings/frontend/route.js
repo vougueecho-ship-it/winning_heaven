@@ -59,14 +59,15 @@ const DEFAULT_SETTINGS = {
   withdrawRequireGameScreenshot: false,
   withdrawRequireTagQrScreenshot: false,
 
-  // Halloween Season Event Settings
-  halloweenActive: true,
-  halloweenBonus1: 150,
-  halloweenBonus2: 100,
-  halloweenBonus3: 200,
-  halloweenBonus1Name: 'Jackpot Pumpkin',
-  halloweenBonus2Name: 'Phantom Fortune',
-  halloweenBonus3Name: 'Vampire Vault',
+  // Christmas season (lobby + login theme)
+  christmasActive: true,
+  christmasLoginBgUrl: '/christmas_login_hero.jpg',
+  christmasHeroImage: '/christmas_casino_hero.jpg',
+  christmasOffers: [
+    { id: 1, name: 'Santa Surprise', percent: 120, icon: '🎅', image: '/christmas_offer_santa.jpg' },
+    { id: 2, name: 'North Pole Reload', percent: 100, icon: '🎁', image: '/christmas_offer_gift.jpg' },
+    { id: 3, name: 'Snowfall Jackpot', percent: 150, icon: '⭐', image: '/christmas_offer_jackpot.jpg' }
+  ],
 
   // Landing Page Texts
   landingWelcome: 'WELCOME TO WINNING HEAVEN',

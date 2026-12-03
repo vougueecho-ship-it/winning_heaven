@@ -390,12 +390,16 @@ export default function Home({ initialAuthTab = '', initialTab = 'main' }) {
       window.history.replaceState({}, '', '/lobby');
     }
     
-    // Register PWA Service Worker
-    if ('serviceWorker' in navigator) {
+    // Register PWA Service Worker (production only — avoids stale chunks breaking Next dev/HMR)
+    if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) {
       navigator.serviceWorker
         .register('/sw.js')
         .then(() => console.log('PWA Service Worker registered.'))
         .catch((err) => console.error('Service Worker registration failed:', err));
+    } else if (process.env.NODE_ENV !== 'production' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then((regs) => {
+        regs.forEach((reg) => reg.unregister());
+      }).catch(() => {});
     }
 
     return () => {

@@ -1,0 +1,383 @@
+/* Festive full-pane / viewport background image */
+
+.christmas-site-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.christmas-site-backdrop.is-lobby-pane {
+  position: absolute;
+  inset: 0;
+}
+
+.christmas-site-backdrop-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+  transform: scale(1.03);
+}
+
+.christmas-site-backdrop-tint {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(4, 6, 14, 0.25) 0%,
+    rgba(4, 6, 14, 0.55) 42%,
+    rgba(4, 6, 14, 0.88) 68%,
+    rgba(4, 6, 14, 0.97) 88%
+  );
+}
+
+.christmas-site-backdrop-glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 90% 55% at 50% 0%, rgba(220, 38, 38, 0.22) 0%, transparent 58%),
+    radial-gradient(ellipse 50% 40% at 100% 30%, rgba(22, 163, 74, 0.12) 0%, transparent 55%);
+  mix-blend-mode: screen;
+  opacity: 0.85;
+}
+
+/* Lobby Christmas — full-pane hero image behind content (dark fade at bottom for games) */
+
+.lobby-christmas-active.player-shell-container {
+  background: transparent !important;
+}
+
+.lobby-christmas-active .player-main-container {
+  background: transparent;
+}
+
+.lobby-christmas-active .player-sidebar-aside {
+  background: rgba(4, 6, 18, 0.88) !important;
+}
+
+.lobby-christmas-active .player-right-wrapper > header {
+  background: rgba(4, 6, 18, 0.78) !important;
+}
+
+body.christmas-season-active {
+  background: #04060e;
+}
+
+.auth-portal-christmas {
+  background: transparent !important;
+}
+
+.auth-portal-christmas .auth-portal-card {
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
+/* Snow — fewer flakes feel, lower z-index */
+.christmas-snow-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  overflow: hidden;
+  opacity: 0.65;
+}
+
+.christmas-snowflake {
+  position: absolute;
+  top: -10px;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 0.55rem;
+  animation: christmas-snow-fall linear infinite;
+}
+
+@keyframes christmas-snow-fall {
+  0% {
+    transform: translateY(-5vh);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(105vh) translateX(16px);
+    opacity: 0.1;
+  }
+}
+
+.hero-banner-outer.christmas-hero-frame {
+  border-color: rgba(248, 113, 113, 0.45);
+  box-shadow:
+    0 0 0 1px rgba(251, 191, 36, 0.12),
+    0 16px 48px rgba(0, 0, 0, 0.55),
+    0 0 40px rgba(220, 38, 38, 0.15);
+}
+
+.hero-banner-outer.is-season {
+  border-width: 1.5px;
+}
+
+/* Holiday bar — offer thumbnails + gradient (no stretched Santa full-bleed) */
+.lobby-christmas-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  margin: 0 0 0.55rem;
+  padding: 0.65rem 0.85rem;
+  border: 1.5px solid rgba(248, 113, 113, 0.45);
+  border-radius: 14px;
+  overflow: hidden;
+  cursor: pointer;
+  text-align: left;
+  background: linear-gradient(115deg, rgba(24, 8, 12, 0.98) 0%, rgba(12, 28, 20, 0.95) 55%, rgba(14, 12, 32, 0.98) 100%);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.lobby-christmas-bar:hover {
+  transform: translateY(-1px);
+  border-color: rgba(251, 191, 36, 0.55);
+}
+
+.lobby-christmas-bar-pattern {
+  position: absolute;
+  inset: 0;
+  opacity: 0.35;
+  background:
+    radial-gradient(circle at 12% 50%, rgba(220, 38, 38, 0.35) 0%, transparent 45%),
+    radial-gradient(circle at 88% 50%, rgba(22, 163, 74, 0.28) 0%, transparent 42%);
+  pointer-events: none;
+}
+
+.lobby-christmas-bar-thumbs {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.lobby-christmas-bar-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.lobby-christmas-bar-thumb--emoji {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.lobby-christmas-bar-copy {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.lobby-christmas-bar-tag {
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  color: #fecaca;
+}
+
+.lobby-christmas-bar-title {
+  font-size: clamp(0.78rem, 2vw, 0.88rem);
+  font-weight: 800;
+  color: #fff;
+  line-height: 1.25;
+}
+
+.lobby-christmas-bar-cta {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #111;
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  padding: 0.42rem 0.8rem;
+  border-radius: 999px;
+}
+
+@media (max-width: 768px) {
+  .lobby-christmas-bar {
+    flex-wrap: wrap;
+    padding: 0.55rem 0.65rem;
+    gap: 0.45rem;
+  }
+
+  .lobby-christmas-bar-cta {
+    margin-left: auto;
+  }
+
+  .lobby-christmas-bar-thumb {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+.bonus-strip-item.christmas-strip {
+  background: linear-gradient(135deg, rgba(220, 38, 38, 0.18) 0%, rgba(22, 163, 74, 0.14) 100%);
+  border: 1px solid rgba(248, 113, 113, 0.4);
+}
+
+/* Christmas offers modal */
+.christmas-offers-modal {
+  width: min(520px, 92vw);
+  background: linear-gradient(160deg, rgba(12, 16, 32, 0.98) 0%, rgba(24, 8, 12, 0.98) 100%);
+  border: 1.5px solid rgba(248, 113, 113, 0.45);
+  border-radius: 18px;
+  padding: 1.1rem 1.15rem 1.25rem;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+}
+
+.christmas-offers-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.65rem;
+}
+
+.christmas-offers-modal-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: #fff;
+}
+
+.christmas-offers-modal-head button {
+  background: rgba(255, 255, 255, 0.08);
+  border: none;
+  color: #fff;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.christmas-offers-hint {
+  margin: 0 0 0.75rem;
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.78);
+  line-height: 1.4;
+}
+
+.christmas-offers-scroll {
+  display: flex;
+  gap: 0.55rem;
+  overflow-x: auto;
+  padding-bottom: 0.35rem;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+}
+
+.christmas-offer-pill {
+  flex: 0 0 118px;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.5rem 0.4rem 0.55rem;
+  border-radius: 12px;
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  background: rgba(255, 255, 255, 0.05);
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+}
+
+.christmas-offer-pill.is-selected {
+  border-color: #4ade80;
+  box-shadow: 0 0 16px rgba(34, 197, 94, 0.35);
+  background: rgba(34, 197, 94, 0.1);
+}
+
+.christmas-offer-pill-img {
+  width: 52px;
+  height: 52px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.christmas-offer-pill-emoji {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.christmas-offer-pill-name {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #fff;
+  line-height: 1.2;
+}
+
+.christmas-offer-pill-pct {
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: #fbbf24;
+}
+
+.christmas-offer-pill-active {
+  font-size: 0.6rem;
+  font-weight: 800;
+  color: #4ade80;
+}
+
+.christmas-offers-actions {
+  margin-top: 0.85rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.christmas-offers-selected {
+  font-size: 0.78rem;
+  color: #e2e8f0;
+}
+
+.christmas-offers-btns {
+  display: flex;
+  gap: 0.45rem;
+}
+
+.christmas-claim-btn {
+  border: none;
+  border-radius: 10px;
+  padding: 0.55rem 1rem;
+  font-weight: 800;
+  font-size: 0.8rem;
+  cursor: pointer;
+  background: linear-gradient(135deg, #dc2626, #15803d);
+  color: #fff;
+}
+
+.christmas-claim-btn-gold {
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  color: #111;
+}
+
+.christmas-claim-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}

@@ -1,4 +1,4 @@
-const SW_VERSION = 'winning-heaven-static-v8';
+const SW_VERSION = 'winning-heaven-static-v10';
 const APP_ASSETS = [
   '/icon-192.png',
   '/icon-512.png',
@@ -8,7 +8,12 @@ const APP_ASSETS = [
   '/winning_heaven_banner.png',
   '/casino_vip_hero.jpg',
   '/heavenly_lobby_bg.png',
-  '/falcon_emblem.png'
+  '/falcon_emblem.png',
+  '/christmas_casino_hero.jpg',
+  '/christmas_login_hero.jpg',
+  '/christmas_offer_santa.jpg',
+  '/christmas_offer_gift.jpg',
+  '/christmas_offer_jackpot.jpg'
 ];
 
 self.addEventListener('install', (e) => {

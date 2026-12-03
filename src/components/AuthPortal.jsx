@@ -10,6 +10,8 @@ import { trackCompleteRegistration } from '../lib/metaPixel';
 import { safeFetchJson, cleanErrorMessage, isNativePlatform } from '../lib/safeFetch';
 import { getDeviceFingerprint, getDevicePayload, getBoundDeviceEmail, setBoundDeviceEmail } from '../lib/deviceId';
 import PlayerFooter from './player/PlayerFooter';
+import ChristmasSiteBackdrop from './player/ChristmasSiteBackdrop';
+import ChristmasSnowfall from './player/ChristmasSnowfall';
 
 const DEFAULT_LOGIN_BG = '/casino_vip_hero.jpg';
 const DEFAULT_GOOGLE_CLIENT_ID =
@@ -75,9 +77,25 @@ export default function AuthPortal({
   });
 
   const settings = settingsData?.settings || initialSettings || {};
-  const loginBg = (settings.loginBgUrl && settings.loginBgUrl.trim() !== '' && !settings.loginBgUrl.includes('/brand/')) 
-    ? settings.loginBgUrl 
-    : DEFAULT_LOGIN_BG;
+  const christmasActive = settings.christmasActive !== false;
+  const christmasLoginBg =
+    (christmasActive && settings.christmasLoginBgUrl?.trim()) || '/christmas_login_hero.jpg';
+  const loginBg =
+    christmasActive
+      ? christmasLoginBg
+      : settings.loginBgUrl && settings.loginBgUrl.trim() !== '' && !settings.loginBgUrl.includes('/brand/')
+        ? settings.loginBgUrl
+        : DEFAULT_LOGIN_BG;
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (christmasActive && !isModal) {
+      document.body.classList.add('christmas-season-active');
+    } else {
+      document.body.classList.remove('christmas-season-active');
+    }
+    return () => document.body.classList.remove('christmas-season-active');
+  }, [christmasActive, isModal]);
   const freeplayAmount = settings.signupFreeplay !== undefined 
     ? settings.signupFreeplay 
     : (settings.lobbyFreeplayValue ? String(settings.lobbyFreeplayValue).replace(/[^0-9.]/g, '') : '3');
@@ -584,8 +602,13 @@ export default function AuthPortal({
     }
   };
 
+  const portalClass = [
+    christmasActive && !isModal ? 'auth-portal-christmas' : ''
+  ].filter(Boolean).join(' ');
+
   return (
     <div
+      className={portalClass}
       onClick={isModal ? onClose : undefined}
       style={isModal ? {
         position: 'fixed',
@@ -612,13 +635,24 @@ export default function AuthPortal({
         alignItems: 'center',
         justifyContent: 'space-between',
         padding: '2.5rem 1.25rem 0',
-        backgroundImage: `linear-gradient(135deg, rgba(4, 6, 14, 0.45) 0%, rgba(4, 6, 14, 0.75) 100%), radial-gradient(circle at center, rgba(255, 200, 0, 0.1) 0%, rgba(4, 6, 14, 0.6) 80%), url("${loginBg}")`,
+        background: christmasActive
+          ? 'transparent'
+          : undefined,
+        backgroundImage: christmasActive
+          ? undefined
+          : `linear-gradient(135deg, rgba(4, 6, 14, 0.35) 0%, rgba(4, 6, 14, 0.55) 100%), url("${loginBg}")`,
         backgroundSize: 'cover',
         backgroundPosition: 'center center',
         backgroundAttachment: 'fixed',
         backgroundRepeat: 'no-repeat'
       }}
     >
+      {christmasActive && !isModal && (
+        <>
+          <ChristmasSiteBackdrop imageUrl={loginBg} active />
+          <ChristmasSnowfall active />
+        </>
+      )}
       <style>{`
         .auth-portal-grid {
           width: 100%;
