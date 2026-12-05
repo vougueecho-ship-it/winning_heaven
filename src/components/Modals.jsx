@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import PanelModalBackdrop from './PanelModalBackdrop';
 import PlayerSupportModal from './player/PlayerSupportModal';
 import { buildGatewayRedirectTemplate } from '../lib/gatewayPayLink';
+import { downloadProofImage, proofDownloadFilename } from '../lib/downloadProofImage';
 
 /** Full-screen image viewer for chat attachments / proofs (works with base64; no new tab). */
 export function ImageLightbox({ src, onClose, alt = 'Screenshot' }) {
@@ -939,11 +940,14 @@ export function AdminGatewayModal({ isOpen, onClose, onSave, editGateway }) {
 export function ViewProofModal({ isOpen, onClose, proofUrl, proofMeta }) {
   const [enlarged, setEnlarged] = useState(false);
   const [copiedField, setCopiedField] = useState('');
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
 
   useEffect(() => {
     if (!isOpen) {
       setEnlarged(false);
       setCopiedField('');
+      setDownloadError('');
     }
   }, [isOpen]);
 
@@ -1077,9 +1081,39 @@ export function ViewProofModal({ isOpen, onClose, proofUrl, proofMeta }) {
                 </div>
               )}
             </div>
-            <button type="button" className="submit-btn" onClick={onClose} style={{ marginTop: '0.25rem' }}>
-              <span>CLOSE INSPECTOR</span>
-            </button>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.25rem' }}>
+              {proofUrl ? (
+                <button
+                  type="button"
+                  className="submit-btn"
+                  disabled={downloading}
+                  style={{ flex: '1 1 auto', margin: 0, background: 'linear-gradient(135deg, #22c55e 0%, #15803d 100%)' }}
+                  onClick={async (e) => {
+                    e.stopPropagation();
+                    setDownloadError('');
+                    setDownloading(true);
+                    try {
+                      const ok = await downloadProofImage(
+                        proofUrl,
+                        proofDownloadFilename(proofMeta || {}, 'screenshot')
+                      );
+                      if (!ok) setDownloadError('Could not save — try right-click the image → Save image.');
+                    } finally {
+                      setDownloading(false);
+                    }
+                  }}
+                >
+                  <i className="fa-solid fa-download" style={{ marginRight: '0.35rem' }} />
+                  <span>{downloading ? 'Saving…' : 'Save screenshot'}</span>
+                </button>
+              ) : null}
+              <button type="button" className="submit-btn" onClick={onClose} style={{ flex: '1 1 auto', margin: 0 }}>
+                <span>CLOSE INSPECTOR</span>
+              </button>
+            </div>
+            {downloadError ? (
+              <p style={{ margin: '0.35rem 0 0', fontSize: '0.72rem', color: '#f87171' }}>{downloadError}</p>
+            ) : null}
           </div>
         </div>
       </PanelModalBackdrop>

@@ -489,11 +489,12 @@ export default function LedgerTab({
                       <td>
                         {tx.screenshot ? (
                           <button
+                            type="button"
                             onClick={() => onInspectProof(tx.screenshot, tx.id, 'screenshot', tx)}
                             className="submit-btn"
                             style={{ background: '#3498db', margin: 0, padding: '0.35rem 0.65rem', width: 'auto', display: 'inline-flex', gap: '0.3rem', alignItems: 'center' }}
                           >
-                            <i className="fa-solid fa-receipt"></i> <span style={{ fontSize: '0.65rem' }}>View Proof</span>
+                            <i className="fa-solid fa-receipt" /> <span style={{ fontSize: '0.65rem' }}>View Proof</span>
                           </button>
                         ) : tx.proofPending ? (
                           (() => {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import usePollingSWR from '../../hooks/usePollingSWR';
 import { POLL } from '../../lib/pollingConfig';
 import { registerNativeBackHandler } from '../../lib/nativeBack';
@@ -48,6 +48,26 @@ export default function SupportTab({ adminUser }) {
   const prevChatEmailForScrollRef = useRef(null);
   const prevChatLastMsgIdRef = useRef('');
   const prevChatMsgCountRef = useRef(0);
+
+  const onlinePlayersKey = adminUser
+    ? `/api/admin/online-players?adminRole=${encodeURIComponent(adminUser.role || '')}${
+        adminUser.distributorId ? `&adminDistributorId=${encodeURIComponent(adminUser.distributorId)}` : ''
+      }`
+    : null;
+  const { data: onlinePlayersData } = usePollingSWR(onlinePlayersKey, 5000, { refreshWhenHidden: true });
+  const onlineEmailSet = useMemo(() => {
+    const set = new Set();
+    (onlinePlayersData?.players || []).forEach((p) => {
+      const e = String(p.email || '').toLowerCase().trim();
+      if (e) set.add(e);
+    });
+    return set;
+  }, [onlinePlayersData]);
+
+  const isEmailOnline = (email) => {
+    const e = String(email || '').toLowerCase().trim();
+    return e ? onlineEmailSet.has(e) : false;
+  };
 
   // Device Block / Unblock States
   const [showBlockModal, setShowBlockModal] = useState(false);
@@ -912,9 +932,13 @@ export default function SupportTab({ adminUser }) {
     <div className={`support-chat-layout admin-layout-split${activeChatEmail ? ' support-chat-layout--active' : ''}`}>
       <div className="admin-section-card support-chat-sidebar">
         <div style={{ marginBottom: '0.75rem' }}>
-          <h4 style={{ fontSize: '0.8rem', textTransform: 'uppercase', color: 'var(--gold-primary)', fontWeight: 'bold', marginBottom: '0.5rem', letterSpacing: '0.5px' }}>
+          <h4 style={{ fontSize: '0.8rem', textTransform: 'uppercase', color: 'var(--gold-primary)', fontWeight: 'bold', marginBottom: '0.25rem', letterSpacing: '0.5px' }}>
             <i className="fa-solid fa-comments"></i> Active Conversations
           </h4>
+          <p style={{ fontSize: '0.62rem', color: 'rgba(255,255,255,0.45)', margin: '0 0 0.55rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+            <span className="support-player-online-dot" aria-hidden />
+            <span>Green dot = player online in lobby/app now</span>
+          </p>
           <div className="input-wrapper search-wrapper" style={{ background: '#0b0d16', padding: '0.35rem 0.75rem' }}>
             <input
               type="text"
@@ -1021,8 +1045,25 @@ export default function SupportTab({ adminUser }) {
                   gap: '0.75rem'
                 }}
               >
-                <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: activeChatEmail === chat.email ? 'rgba(255,215,0,0.2)' : 'rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: activeChatEmail === chat.email ? 'var(--gold-primary)' : 'var(--text-muted)', fontSize: '0.9rem', flexShrink: 0 }}>
+                <div
+                  style={{
+                    position: 'relative',
+                    width: '36px',
+                    height: '36px',
+                    borderRadius: '50%',
+                    background: activeChatEmail === chat.email ? 'rgba(255,215,0,0.2)' : 'rgba(255,255,255,0.05)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: activeChatEmail === chat.email ? 'var(--gold-primary)' : 'var(--text-muted)',
+                    fontSize: '0.9rem',
+                    flexShrink: 0
+                  }}
+                >
                   <i className="fa-solid fa-circle-user"></i>
+                  {isEmailOnline(chat.email) ? (
+                    <span className="support-player-online-dot support-player-online-dot--avatar" title="Online now" />
+                  ) : null}
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -1113,19 +1154,25 @@ export default function SupportTab({ adminUser }) {
                 onClick={() => setShowDeviceInfoModal(true)}
                 title="Click to view player connection, IP, & device details"
               >
-                <div style={{
-                  width: '36px',
-                  height: '36px',
-                  borderRadius: '50%',
-                  background: isChatBlocked ? 'rgba(239, 68, 68, 0.15)' : 'rgba(255,215,0,0.12)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: isChatBlocked ? '#ef4444' : 'var(--gold-primary)',
-                  border: isChatBlocked ? '1px solid rgba(239,68,68,0.35)' : '1px solid rgba(255,215,0,0.25)',
-                  flexShrink: 0
-                }}>
-                  <i className={isChatBlocked ? "fa-solid fa-user-slash" : "fa-solid fa-user"} style={{ fontSize: '0.9rem' }}></i>
+                <div
+                  style={{
+                    position: 'relative',
+                    width: '36px',
+                    height: '36px',
+                    borderRadius: '50%',
+                    background: isChatBlocked ? 'rgba(239, 68, 68, 0.15)' : 'rgba(255,215,0,0.12)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: isChatBlocked ? '#ef4444' : 'var(--gold-primary)',
+                    border: isChatBlocked ? '1px solid rgba(239,68,68,0.35)' : '1px solid rgba(255,215,0,0.25)',
+                    flexShrink: 0
+                  }}
+                >
+                  <i className={isChatBlocked ? 'fa-solid fa-user-slash' : 'fa-solid fa-user'} style={{ fontSize: '0.9rem' }} />
+                  {!isChatBlocked && isEmailOnline(activeChatEmail) ? (
+                    <span className="support-player-online-dot support-player-online-dot--avatar" title="Online now" />
+                  ) : null}
                 </div>
                 <div style={{ minWidth: 0, flex: 1, overflow: 'hidden' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
@@ -1156,9 +1203,29 @@ export default function SupportTab({ adminUser }) {
                       </span>
                     )}
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.64rem', color: isChatBlocked ? '#ef4444' : '#10b981', marginTop: '1px' }}>
-                    <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: isChatBlocked ? '#ef4444' : '#10b981', display: 'inline-block', flexShrink: 0 }}></span>
-                    <span style={{ fontWeight: 600 }}>{isChatBlocked ? 'Device Blocked' : 'Live Chat'}</span>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      fontSize: '0.64rem',
+                      color: isChatBlocked ? '#ef4444' : isEmailOnline(activeChatEmail) ? '#10b981' : '#94a3b8',
+                      marginTop: '1px'
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: '6px',
+                        height: '6px',
+                        borderRadius: '50%',
+                        background: isChatBlocked ? '#ef4444' : isEmailOnline(activeChatEmail) ? '#10b981' : '#64748b',
+                        display: 'inline-block',
+                        flexShrink: 0
+                      }}
+                    />
+                    <span style={{ fontWeight: 600 }}>
+                      {isChatBlocked ? 'Device Blocked' : isEmailOnline(activeChatEmail) ? 'Online now' : 'Offline'}
+                    </span>
                     <span style={{ color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', opacity: 0.85 }}>
                       • {activeChatEmail}
                     </span>
