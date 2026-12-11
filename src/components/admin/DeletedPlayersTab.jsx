@@ -32,9 +32,11 @@ function getAccountType(record) {
   return { label: ROLE_LABELS[role] || 'Staff', color: '#fbbf24', bg: 'rgba(251,191,36,0.12)', border: 'rgba(251,191,36,0.4)' };
 }
 
-export default function DeletedPlayersTab() {
+export default function DeletedPlayersTab({ adminUser }) {
   const { data, error, mutate } = useSWR('/api/admin/deleted-players', fetcher);
   const [restoringEmail, setRestoringEmail] = useState(null);
+  const [purgingEmail, setPurgingEmail] = useState(null);
+  const [purgingAll, setPurgingAll] = useState(false);
 
   const deletedPlayers = data?.deletedPlayers || [];
 
@@ -86,6 +88,80 @@ export default function DeletedPlayersTab() {
     }
   };
 
+  const staffPayload = () => ({
+    adminRole: adminUser?.role || '',
+    adminEmail: adminUser?.email || ''
+  });
+
+  const handlePermanentDelete = async (email, name) => {
+    const label = name || email;
+    if (
+      !window.confirm(
+        `Permanently delete archive for "${label}"?\n\nThis cannot be undone. The account will NOT be restored — only removed from this list (before the 30-day auto purge).`
+      )
+    ) {
+      return;
+    }
+
+    setPurgingEmail(email);
+    try {
+      const response = await fetch('/api/admin/deleted-players', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, ...staffPayload() })
+      });
+      const resData = await response.json();
+      if (resData.success) {
+        mutate();
+      } else {
+        alert(resData.message || 'Failed to delete archive entry.');
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Error deleting archive entry.');
+    } finally {
+      setPurgingEmail(null);
+    }
+  };
+
+  const handlePurgeAll = async () => {
+    const count = deletedPlayers.length;
+    if (count === 0) return;
+    if (
+      !window.confirm(
+        `Permanently delete ALL ${count} archived account(s)?\n\nNothing will be restored. This only clears the Deleted Accounts list immediately (instead of waiting 30 days).`
+      )
+    ) {
+      return;
+    }
+    if (
+      !window.confirm('Final confirmation: delete the entire archive now? This cannot be undone.')
+    ) {
+      return;
+    }
+
+    setPurgingAll(true);
+    try {
+      const response = await fetch('/api/admin/deleted-players', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ purgeAll: true, ...staffPayload() })
+      });
+      const resData = await response.json();
+      if (resData.success) {
+        alert(resData.message || 'Archive cleared.');
+        mutate();
+      } else {
+        alert(resData.message || 'Failed to clear archive.');
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Error clearing archive.');
+    } finally {
+      setPurgingAll(false);
+    }
+  };
+
   if (error) {
     return (
       <div style={{ padding: '2rem', textAlign: 'center', color: '#ef4444' }}>
@@ -111,12 +187,41 @@ export default function DeletedPlayersTab() {
           <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
             Soft-deleted players &amp; distributors. <strong style={{ color: '#c084fc' }}>Distributor → new request</strong>:
             Undo brings the player under YOUR HQ panel, clears old game accounts, and puts Create Account requests in Requests.
-            Archive auto-purges after 30 days if not restored.
+            Archive auto-purges after 30 days, or use <strong style={{ color: '#ef4444' }}>Permanent delete</strong> /{' '}
+            <strong style={{ color: '#ef4444' }}>Delete all</strong> below.
           </p>
         </div>
-        <span style={{ fontSize: '0.7rem', background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', border: '1px solid rgba(239, 68, 68, 0.25)', padding: '0.35rem 0.6rem', borderRadius: '6px', fontWeight: 'bold' }}>
-          AUTO-DELETE AFTER 30 DAYS
-        </span>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center', justifyContent: 'flex-end' }}>
+          <span style={{ fontSize: '0.7rem', background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', border: '1px solid rgba(239, 68, 68, 0.25)', padding: '0.35rem 0.6rem', borderRadius: '6px', fontWeight: 'bold' }}>
+            AUTO-DELETE AFTER 30 DAYS
+          </span>
+          <button
+            type="button"
+            onClick={handlePurgeAll}
+            disabled={purgingAll || deletedPlayers.length === 0}
+            className="submit-btn"
+            style={{
+              margin: 0,
+              padding: '0.4rem 0.75rem',
+              width: 'auto',
+              fontSize: '0.7rem',
+              background: '#7f1d1d',
+              color: '#fecaca',
+              fontWeight: 'bold',
+              opacity: purgingAll || deletedPlayers.length === 0 ? 0.5 : 1
+            }}
+          >
+            {purgingAll ? (
+              <>
+                <i className="fa-solid fa-spinner fa-spin"></i> Deleting all…
+              </>
+            ) : (
+              <>
+                <i className="fa-solid fa-trash"></i> Delete all ({deletedPlayers.length})
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       <div style={{ overflowX: 'auto', background: '#0b0d16', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.05)', padding: '1rem' }}>
@@ -182,34 +287,66 @@ export default function DeletedPlayersTab() {
                     {formatDeviceDateTime(player.deletedAt)}
                   </td>
                   <td style={{ padding: '0.75rem 0.5rem' }}>
-                    <button
-                      onClick={() => handleRestore(player.email, player)}
-                      disabled={restoringEmail === player.email}
-                      className="submit-btn"
-                      style={{
-                        margin: 0,
-                        padding: '0.35rem 0.75rem',
-                        width: 'auto',
-                        fontSize: '0.675rem',
-                        background: '#3b82f6',
-                        color: '#fff',
-                        fontWeight: 'bold',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.25rem',
-                        opacity: restoringEmail === player.email ? 0.6 : 1
-                      }}
-                    >
-                      {restoringEmail === player.email ? (
-                        <>
-                          <i className="fa-solid fa-spinner fa-spin"></i> Undoing...
-                        </>
-                      ) : (
-                        <>
-                          <i className="fa-solid fa-trash-arrow-up"></i> Undo (Restore)
-                        </>
-                      )}
-                    </button>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+                      <button
+                        type="button"
+                        onClick={() => handleRestore(player.email, player)}
+                        disabled={restoringEmail === player.email || purgingEmail === player.email}
+                        className="submit-btn"
+                        style={{
+                          margin: 0,
+                          padding: '0.35rem 0.75rem',
+                          width: 'auto',
+                          fontSize: '0.675rem',
+                          background: '#3b82f6',
+                          color: '#fff',
+                          fontWeight: 'bold',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.25rem',
+                          opacity: restoringEmail === player.email ? 0.6 : 1
+                        }}
+                      >
+                        {restoringEmail === player.email ? (
+                          <>
+                            <i className="fa-solid fa-spinner fa-spin"></i> Undoing...
+                          </>
+                        ) : (
+                          <>
+                            <i className="fa-solid fa-trash-arrow-up"></i> Undo (Restore)
+                          </>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handlePermanentDelete(player.email, player.name)}
+                        disabled={purgingEmail === player.email || restoringEmail === player.email}
+                        className="submit-btn"
+                        style={{
+                          margin: 0,
+                          padding: '0.35rem 0.75rem',
+                          width: 'auto',
+                          fontSize: '0.675rem',
+                          background: '#991b1b',
+                          color: '#fff',
+                          fontWeight: 'bold',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.25rem',
+                          opacity: purgingEmail === player.email ? 0.6 : 1
+                        }}
+                      >
+                        {purgingEmail === player.email ? (
+                          <>
+                            <i className="fa-solid fa-spinner fa-spin"></i> Deleting...
+                          </>
+                        ) : (
+                          <>
+                            <i className="fa-solid fa-ban"></i> Permanent delete
+                          </>
+                        )}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))

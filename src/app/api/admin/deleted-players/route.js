@@ -9,6 +9,14 @@ import {
   wipePlayerGameAccess
 } from '../../../../lib/sessionRevoke';
 import { restoreDistributorFromArchive } from '../../../../lib/restoreDistributor';
+import { parseAdminRoles } from '../../../../lib/apiStaffAuth';
+import { isEnvSuperAdminEmail } from '../../../../lib/adminEnv';
+
+function isSuperAdminCaller(adminRole, adminEmail) {
+  const roles = parseAdminRoles(adminRole);
+  if (roles.includes('admin')) return true;
+  return isEnvSuperAdminEmail(adminEmail);
+}
 
 /** Strip distributor ownership so HQ Super Admin owns this player's ops. */
 async function movePlayerOpsToHq(db, cleanEmail, formerDistributorId = '') {
@@ -161,6 +169,56 @@ export async function POST(req) {
     });
   } catch (err) {
     console.error('Restore Player Error:', err);
+    return NextResponse.json({ success: false, message: 'Server error: ' + err.message }, { status: 500 });
+  }
+}
+
+/** Permanently remove archive rows (does not restore accounts). Super Admin only. */
+export async function DELETE(req) {
+  try {
+    const body = await req.json().catch(() => ({}));
+    const { email, purgeAll, adminRole, adminEmail } = body;
+
+    if (!isSuperAdminCaller(adminRole, adminEmail)) {
+      return NextResponse.json(
+        { success: false, message: 'Access denied. Super Admin only.' },
+        { status: 403 }
+      );
+    }
+
+    const db = await getDb();
+    const deletedCollection = db.collection('deletedUsers');
+
+    if (purgeAll === true) {
+      const result = await deletedCollection.deleteMany({});
+      cache.del('admin_stats');
+      return NextResponse.json({
+        success: true,
+        message: `Permanently removed ${result.deletedCount || 0} archived account(s).`,
+        deletedCount: result.deletedCount || 0
+      });
+    }
+
+    const cleanEmail = String(email || '').toLowerCase().trim();
+    if (!cleanEmail) {
+      return NextResponse.json(
+        { success: false, message: 'Email is required, or set purgeAll to remove the full archive.' },
+        { status: 400 }
+      );
+    }
+
+    const result = await deletedCollection.deleteOne({ email: cleanEmail });
+    if (result.deletedCount === 0) {
+      return NextResponse.json({ success: false, message: 'Archived account not found.' }, { status: 404 });
+    }
+
+    cache.del('admin_stats');
+    return NextResponse.json({
+      success: true,
+      message: 'Archived account permanently deleted (cannot be restored).'
+    });
+  } catch (err) {
+    console.error('Permanent delete archived account error:', err);
     return NextResponse.json({ success: false, message: 'Server error: ' + err.message }, { status: 500 });
   }
 }

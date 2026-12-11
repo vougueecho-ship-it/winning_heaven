@@ -1390,7 +1390,7 @@ export default function AdminDashboard({
                 />
               )}
               {activeTab === 'deleted_accounts' && !adminUser?.distributorId && isSuperAdmin() && (
-                <DeletedPlayersTab />
+                <DeletedPlayersTab adminUser={adminUser} />
               )}
               {activeTab === 'campaign_requests' && !adminUser?.distributorId && isSuperAdmin() && (
                 <CampaignRequestsTab
