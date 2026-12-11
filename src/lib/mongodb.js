@@ -1,5 +1,6 @@
 import { MongoClient } from 'mongodb';
 import { buildSeedUsers } from './adminEnv';
+import { getEffectiveStaffSessionEpoch } from './staffSessionEpoch';
 
 // MongoDB Atlas is the only database source; no local-data fallback.
 
@@ -197,7 +198,9 @@ async function seedRealMongo(db) {
 }
 
 export async function getDb() {
-  if (cachedDb) return cachedDb;
+  if (cachedDb) {
+    return cachedDb;
+  }
 
   try {
     const mongoClient = await getClientPromise();
@@ -209,6 +212,14 @@ export async function getDb() {
     await databaseReadyPromise;
 
     cachedDb = db;
+
+    if (!global._staffSessionEpochBootSynced) {
+      global._staffSessionEpochBootSynced = true;
+      getEffectiveStaffSessionEpoch(db).catch((e) =>
+        console.warn('[staffSessionEpoch] boot sync failed:', e?.message || e)
+      );
+    }
+
     return db;
   } catch (err) {
     // Do not permanently cache a rejected connection. A later request can retry

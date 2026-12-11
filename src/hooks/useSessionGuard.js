@@ -2,63 +2,13 @@
 
 import { useEffect, useRef } from 'react';
 import { getDevicePayload } from '../lib/deviceId';
-
-const SESSION_KEYS = [
-  'winning_heaven_admin_session',
-  'winning_heaven_session',
-  'winning_heaven_distributor_session',
-  'winning_heaven_agent_session'
-];
-
-function clearAllSessions() {
-  for (const key of SESSION_KEYS) {
-    try {
-      localStorage.removeItem(key);
-    } catch {
-      /* ignore */
-    }
-  }
-  try {
-    localStorage.setItem('winning_heaven_session', 'null');
-  } catch {
-    /* ignore */
-  }
-}
-
-function readCredentialRevisionForEmail(email) {
-  const clean = String(email || '').toLowerCase().trim();
-  if (!clean) return '';
-
-  const pickRevision = (record) =>
-    String(record?.credentialRevision || record?.staffSessionEpoch || '').trim();
-
-  try {
-    const adminRaw = localStorage.getItem('winning_heaven_admin_session');
-    if (adminRaw && adminRaw !== 'active') {
-      const admin = JSON.parse(adminRaw);
-      if (String(admin?.email || '').toLowerCase().trim() === clean) {
-        const rev = pickRevision(admin);
-        if (rev) return rev;
-      }
-    }
-  } catch {
-    /* ignore */
-  }
-
-  try {
-    const playerRaw = localStorage.getItem('winning_heaven_session');
-    if (playerRaw && playerRaw !== 'null') {
-      const player = JSON.parse(playerRaw);
-      if (String(player?.email || '').toLowerCase().trim() === clean) {
-        return pickRevision(player);
-      }
-    }
-  } catch {
-    /* ignore */
-  }
-
-  return '';
-}
+import {
+  clearAllStaffSessions,
+  readCredentialRevisionForEmail,
+  readStaffRoleForEmail,
+  userHasStaffPortalRoleClient,
+  validateStaffEpochForEmail
+} from '../lib/staffSessionClient';
 
 /**
  * While logged in, poll session-status. If the account was deleted (or revoked),
@@ -78,7 +28,7 @@ export default function useSessionGuard(email, { redirectTo = '/login', interval
     const forceLogout = (reason) => {
       if (cancelled || redirectingRef.current) return;
       redirectingRef.current = true;
-      clearAllSessions();
+      clearAllStaffSessions();
       try {
         window.dispatchEvent(new Event('winning-heaven-session-revoked'));
       } catch {
@@ -91,6 +41,15 @@ export default function useSessionGuard(email, { redirectTo = '/login', interval
     const check = async () => {
       if (cancelled || redirectingRef.current) return;
       try {
+        const staffRole = readStaffRoleForEmail(cleanEmail);
+        if (userHasStaffPortalRoleClient(staffRole)) {
+          const epochOk = await validateStaffEpochForEmail(cleanEmail);
+          if (!epochOk) {
+            forceLogout('credentials_changed');
+            return;
+          }
+        }
+
         const { deviceId, deviceFingerprint, hardwareFingerprint } = getDevicePayload();
         const credentialRevision = readCredentialRevisionForEmail(cleanEmail);
         const revisionQuery = credentialRevision
@@ -101,9 +60,8 @@ export default function useSessionGuard(email, { redirectTo = '/login', interval
           { cache: 'no-store' }
         );
         const data = await res.json().catch(() => null);
-        if (!data || data.success === false) return; // transient server error — stay logged in
+        if (!data || data.success === false) return;
         if (data.valid === false && data.reason === 'missing') {
-          // Right after Google signup the account row can lag one poll. Don't kick on the first miss.
           missingStrikesRef.current += 1;
           if (missingStrikesRef.current < 3) return;
         } else {
@@ -113,7 +71,7 @@ export default function useSessionGuard(email, { redirectTo = '/login', interval
           forceLogout(data.reason || 'deleted');
         }
       } catch {
-        /* network blip — ignore */
+        /* network blip */
       }
     };
 

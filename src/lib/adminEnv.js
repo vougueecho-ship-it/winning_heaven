@@ -98,6 +98,7 @@ export function userHasStaffPortalRole(role) {
 }
 
 /** When env admin is configured, every staff portal session must carry the current revision. */
+/** @deprecated use isClientStaffEpochValid with getEffectiveStaffSessionEpoch(db) */
 export function isStaffSessionEpochValid(credentialRevision) {
   if (!envAdminLoginConfigured()) return true;
   const current = getAdminCredentialRevision();

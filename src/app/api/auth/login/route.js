@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '../../../../lib/mongodb';
+import { getEffectiveStaffSessionEpoch } from '../../../../lib/staffSessionEpoch';
 import { healOrphanedDistributorPlayer } from '../../../../lib/orphanDistributorPlayer';
 import { isDeviceBlocked, trackDeviceSession } from '../../../../lib/deviceBlock';
 import {
@@ -31,6 +32,8 @@ export async function POST(req) {
     if (envAdminLoginConfigured()) {
       if (inputEmail === envAdminEmail) {
         if (password === envAdminPassword) {
+          const dbForEpoch = await getDb();
+          const credentialRevision = await getEffectiveStaffSessionEpoch(dbForEpoch);
           return NextResponse.json({
             success: true,
             message: 'Login successful!',
@@ -43,7 +46,7 @@ export async function POST(req) {
               isSubscribed: false,
               distributorId: '',
               allowedGameIds: [],
-              credentialRevision: getAdminCredentialRevision()
+              credentialRevision
             }
           });
         }
@@ -152,7 +155,7 @@ export async function POST(req) {
       allowedGameIds: user.allowedGameIds || []
     };
     if (userHasStaffPortalRole(user.role)) {
-      userPayload.credentialRevision = getAdminCredentialRevision();
+      userPayload.credentialRevision = await getEffectiveStaffSessionEpoch(db);
     }
 
     return NextResponse.json({

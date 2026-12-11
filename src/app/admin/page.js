@@ -13,6 +13,7 @@ import {
   getPublicAdminEmail,
   getStaffAuditEmail
 } from '../../lib/adminEnvPublic';
+import { clearAllStaffSessions, validateStaffEpochForEmail } from '../../lib/staffSessionClient';
 
 function envLegacyAdminUser() {
   const email = getPublicAdminEmail();
@@ -61,6 +62,23 @@ export default function AdminPage({ portalName, forcedRole }) {
     redirectTo: staffLoginPath,
     intervalMs: 1200
   });
+
+  useEffect(() => {
+    const email = adminUser?.email;
+    if (!authenticated || !email) return undefined;
+    let cancelled = false;
+    (async () => {
+      const ok = await validateStaffEpochForEmail(email);
+      if (cancelled || ok) return;
+      clearAllStaffSessions();
+      setAuthenticated(false);
+      setAdminUser(null);
+      window.location.replace(`${staffLoginPath}?reason=credentials_changed`);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [authenticated, adminUser?.email, staffLoginPath]);
 
   useEffect(() => {
     // Check local session

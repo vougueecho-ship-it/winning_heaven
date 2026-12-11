@@ -3,17 +3,19 @@ import { getDb } from '../../../../lib/mongodb';
 import { isSessionRevoked, clearSessionRevoke } from '../../../../lib/sessionRevoke';
 import {
   isEnvSuperAdminEmail,
-  isEnvSuperAdminSessionValid,
-  isStaffSessionEpochValid,
   staffCredentialsChangedResponse,
   userHasStaffPortalRole
 } from '../../../../lib/adminEnv';
 import { isDeviceBlocked, trackDeviceSession } from '../../../../lib/deviceBlock';
+import { getEffectiveStaffSessionEpoch, isClientStaffEpochValid } from '../../../../lib/staffSessionEpoch';
 
 /**
  * Lightweight live-session check. Clients poll this while logged in;
  * if the account was deleted/suspended/device blocked, they must clear local session.
  */
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export async function GET(req) {
   try {
     const { searchParams } = new URL(req.url);
@@ -28,6 +30,10 @@ export async function GET(req) {
     }
 
     const db = await getDb();
+    const staffSessionEpoch = await getEffectiveStaffSessionEpoch(db);
+
+    const staffEpochInvalid = (role) =>
+      userHasStaffPortalRole(role) && !isClientStaffEpochValid(credentialRevision, staffSessionEpoch);
 
     // Check permanent device ban
     if (await isDeviceBlocked(db, deviceId, deviceFingerprint, hardwareFingerprint, email)) {
@@ -41,7 +47,7 @@ export async function GET(req) {
 
     // Env super admin: not in DB; session must carry credential revision from last login.
     if (isEnvSuperAdminEmail(email)) {
-      if (!isEnvSuperAdminSessionValid(email, credentialRevision)) {
+      if (!isClientStaffEpochValid(credentialRevision, staffSessionEpoch)) {
         return NextResponse.json(staffCredentialsChangedResponse());
       }
       return NextResponse.json({ success: true, valid: true, role: 'admin' });
@@ -72,7 +78,7 @@ export async function GET(req) {
 
       const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || '';
       const userAgent = req.headers.get('user-agent') || '';
-      if (userHasStaffPortalRole(user.role) && !isStaffSessionEpochValid(credentialRevision)) {
+      if (staffEpochInvalid(user.role)) {
         return NextResponse.json(staffCredentialsChangedResponse());
       }
 

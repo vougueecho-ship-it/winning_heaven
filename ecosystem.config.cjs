@@ -5,9 +5,14 @@
  *
  * Usage on VPS:
  *   cd /var/www/WinningHeaven
+ *   npm run build
  *   pm2 delete winning-heaven
  *   pm2 start ecosystem.config.cjs
  *   pm2 save
+ *
+ * After changing ADMIN_EMAIL / ADMIN_PASSWORD in .env.local:
+ *   npm run build   # if you changed NEXT_PUBLIC_* too
+ *   pm2 restart ecosystem.config.cjs --update-env
  */
 const fs = require('fs');
 const path = require('path');
