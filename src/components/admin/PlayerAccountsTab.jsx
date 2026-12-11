@@ -2,8 +2,10 @@ import React, { useState, useEffect } from 'react';
 import PanelModalBackdrop from '../PanelModalBackdrop';
 import useSWR from 'swr';
 import { AdjustBalanceModal, AdminResetPasswordModal } from '../Modals';
+import { secureFetch, secureJsonFetcher, withSessionAuthBody } from '../../lib/secureFetcher';
+import { appendSessionAuthToUrl } from '../../lib/staffSessionClient';
 
-const fetcher = (...args) => fetch(...args).then((res) => res.json());
+const fetcher = secureJsonFetcher;
 
 export default function PlayerAccountsTab({ adminUser, onDeleteUser }) {
   const [search, setSearch] = useState('');
@@ -35,10 +37,10 @@ export default function PlayerAccountsTab({ adminUser, onDeleteUser }) {
   );
 
   const handleAdjustBalanceSubmit = async (email, targetCoins) => {
-    const response = await fetch('/api/users', {
+    const response = await secureFetch('/api/users', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(scopedUserPayload({ email, coins: targetCoins }))
+      body: JSON.stringify(withSessionAuthBody(scopedUserPayload({ email, coins: targetCoins })))
     });
     const resData = await response.json();
     if (resData.success) {
@@ -51,14 +53,14 @@ export default function PlayerAccountsTab({ adminUser, onDeleteUser }) {
 
   const handleResetPasswordSubmit = async (email, newPassword) => {
     if (isDistributorPanel) {
-      const response = await fetch('/api/distributors/players', {
+      const response = await secureFetch('/api/distributors/players', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        body: JSON.stringify(withSessionAuthBody({
           email,
           password: newPassword,
           distributorId: adminUser.distributorId
-        })
+        }))
       });
       const resData = await response.json();
       if (resData.success) {
@@ -69,10 +71,10 @@ export default function PlayerAccountsTab({ adminUser, onDeleteUser }) {
       }
       return;
     }
-    const response = await fetch('/api/users', {
+    const response = await secureFetch('/api/users', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password: newPassword })
+      body: JSON.stringify(withSessionAuthBody({ email, password: newPassword }))
     });
     const resData = await response.json();
     if (resData.success) {
@@ -90,13 +92,13 @@ export default function PlayerAccountsTab({ adminUser, onDeleteUser }) {
       return;
     }
     try {
-      const response = await fetch('/api/users', {
+      const response = await secureFetch('/api/users', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(scopedUserPayload({
+        body: JSON.stringify(withSessionAuthBody(scopedUserPayload({
           email: user.email,
           status: isSuspended ? 'ACTIVE' : 'SUSPENDED'
-        }))
+        })))
       });
       const resData = await response.json();
       if (resData.success) {
@@ -116,13 +118,13 @@ export default function PlayerAccountsTab({ adminUser, onDeleteUser }) {
       return;
     }
     try {
-      const response = await fetch('/api/users', {
+      const response = await secureFetch('/api/users', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(scopedUserPayload({
+        body: JSON.stringify(withSessionAuthBody(scopedUserPayload({
           email: user.email,
           deviceId: ''
-        }))
+        })))
       });
       const resData = await response.json();
       if (resData.success) {
@@ -149,25 +151,25 @@ export default function PlayerAccountsTab({ adminUser, onDeleteUser }) {
     setIsRegistering(true);
     try {
       const response = isDistributorPanel
-        ? await fetch('/api/distributors/players', {
+        ? await secureFetch('/api/distributors/players', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
+            body: JSON.stringify(withSessionAuthBody({
               name: newName,
               email: newEmail,
               password: newPassword || 'Player123',
               distributorId: adminUser.distributorId
-            })
+            }))
           })
-        : await fetch('/api/users/manual-create', {
+        : await secureFetch('/api/users/manual-create', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
+            body: JSON.stringify(withSessionAuthBody({
               name: newName,
               email: newEmail,
               password: newPassword,
               referredBy: newReferredBy
-            })
+            }))
           });
       const resData = await response.json();
       if (resData.success) {
@@ -221,8 +223,8 @@ export default function PlayerAccountsTab({ adminUser, onDeleteUser }) {
 
   const { data, error, mutate } = useSWR(playerListUrl, fetcher);
 
-  const users = data?.users || [];
-  const totalUsers = data?.totalUsers || 0;
+  const users = data?.success === false ? [] : data?.users || [];
+  const totalUsers = data?.success === false ? 0 : data?.totalUsers || 0;
   const totalPages = data?.totalPages || 1;
 
   // Fetch inspected player's financial history dynamically
@@ -234,10 +236,10 @@ export default function PlayerAccountsTab({ adminUser, onDeleteUser }) {
       try {
         const emailQ = encodeURIComponent(inspectedUser.email);
         const [txRes, coinsRes, refsRes, rewardsRes] = await Promise.all([
-          fetch(`/api/transactions?limit=1000&email=${emailQ}`).then((r) => r.json()),
-          fetch(`/api/coins-notifications?limit=1000&email=${emailQ}`).then((r) => r.json()),
-          fetch(`/api/users?referredBy=${emailQ}`).then((r) => r.json()),
-          fetch(`/api/referrals/pending?email=${emailQ}&all=1`).then((r) => r.json())
+          secureJsonFetcher(appendSessionAuthToUrl(`/api/transactions?limit=1000&email=${emailQ}`)),
+          secureJsonFetcher(appendSessionAuthToUrl(`/api/coins-notifications?limit=1000&email=${emailQ}`)),
+          secureJsonFetcher(appendSessionAuthToUrl(`/api/users?referredBy=${emailQ}`)),
+          secureJsonFetcher(appendSessionAuthToUrl(`/api/referrals/pending?email=${emailQ}&all=1`))
         ]);
 
         const txs = txRes.transactions || [];
@@ -268,8 +270,10 @@ export default function PlayerAccountsTab({ adminUser, onDeleteUser }) {
 
     if (isDistributorPanel) {
       try {
-        const res = await fetch(
-          `/api/distributors/players?email=${encodeURIComponent(email)}&distributorId=${encodeURIComponent(adminUser.distributorId)}`,
+        const res = await secureFetch(
+          appendSessionAuthToUrl(
+            `/api/distributors/players?email=${encodeURIComponent(email)}&distributorId=${encodeURIComponent(adminUser.distributorId)}`
+          ),
           { method: 'DELETE' }
         );
         const data = await res.json();
@@ -300,14 +304,14 @@ export default function PlayerAccountsTab({ adminUser, onDeleteUser }) {
       return;
     }
     try {
-      const res = await fetch('/api/distributors/players', {
+      const res = await secureFetch('/api/distributors/players', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        body: JSON.stringify(withSessionAuthBody({
           email: user.email,
           distributorId: adminUser.distributorId,
           mode: 'block'
-        })
+        }))
       });
       const data = await res.json();
       if (data.success) {
@@ -324,10 +328,10 @@ export default function PlayerAccountsTab({ adminUser, onDeleteUser }) {
 
   const handleReleaseHold = async (notiId) => {
     try {
-      const response = await fetch('/api/coins-notifications', {
+      const response = await secureFetch('/api/coins-notifications', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: notiId, status: 'PENDING', holdNote: '' })
+        body: JSON.stringify(withSessionAuthBody({ id: notiId, status: 'PENDING', holdNote: '' }))
       });
       const resData = await response.json();
       if (resData.success) {
@@ -335,7 +339,9 @@ export default function PlayerAccountsTab({ adminUser, onDeleteUser }) {
         
         // Refresh local hold allotments list
         if (inspectedUser) {
-          const coinsRes = await fetch(`/api/coins-notifications?limit=1000&email=${encodeURIComponent(inspectedUser.email)}`).then((r) => r.json());
+          const coinsRes = await secureJsonFetcher(
+            appendSessionAuthToUrl(`/api/coins-notifications?limit=1000&email=${encodeURIComponent(inspectedUser.email)}`)
+          );
           const notis = coinsRes.coinsNotifications || [];
           setUserHistory((prev) => ({
             ...prev,
@@ -373,9 +379,28 @@ export default function PlayerAccountsTab({ adminUser, onDeleteUser }) {
   const successWithdrawalsSum = userHistory.withdrawals.filter((t) => t.status === 'SUCCESS').reduce((sum, t) => sum + parseFloat(t.amount || 0), 0);
   const pendingWithdrawalsSum = userHistory.withdrawals.filter((t) => t.status === 'PENDING' || t.status === 'PENDING_COINS').reduce((sum, t) => sum + parseFloat(t.amount || 0), 0);
 
+  const listAuthError = data?.success === false ? (data.message || 'Could not load players.') : null;
+
   return (
     <section className="admin-section-card" style={{ animation: 'fade-in 0.2s ease-out' }}>
       <div className="section-card-header" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '1.25rem' }}>
+        {listAuthError && (
+          <div
+            role="alert"
+            style={{
+              width: '100%',
+              padding: '0.75rem 1rem',
+              borderRadius: '8px',
+              background: 'rgba(239, 68, 68, 0.15)',
+              border: '1px solid rgba(239, 68, 68, 0.4)',
+              color: '#fecaca',
+              fontSize: '0.85rem'
+            }}
+          >
+            <strong>Player list unavailable.</strong> {listAuthError}{' '}
+            Try logging out and signing in again (admin session needs a fresh login after security updates).
+          </div>
+        )}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', flexWrap: 'wrap', gap: '0.5rem' }}>
           <h3><i className="fa-solid fa-users text-red"></i> Player Accounts ({totalUsers} Registered)</h3>
           {canManagePlayers && (
