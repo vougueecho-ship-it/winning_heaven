@@ -5,8 +5,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ImageLightbox } from '../Modals';
 import { compressImageFile } from '../../lib/imageCompress';
 import { formatDeviceTime } from '../../lib/formatDateTime';
-import { resolveProtectedMediaUrl } from '../../lib/staffSessionClient';
-import { secureFetch } from '../../lib/secureFetcher';
+import { appendSessionAuthToUrl, resolveProtectedMediaUrl } from '../../lib/staffSessionClient';
+import { secureFetch, withSessionAuthBody } from '../../lib/secureFetcher';
 
 const QUICK_OPTIONS = [
   {
@@ -255,8 +255,10 @@ export default function PlayerSupportModal({
 
     const fetchMessages = async () => {
       try {
-        const res = await fetch(
-          `/api/support?email=${encodeURIComponent(identity.email)}&viewerEmail=${encodeURIComponent(identity.email)}&viewerRole=player`
+        const res = await secureFetch(
+          appendSessionAuthToUrl(
+            `/api/support?email=${encodeURIComponent(identity.email)}&viewerEmail=${encodeURIComponent(identity.email)}&viewerRole=player`
+          )
         );
         const data = await res.json();
         if (data.success) {
@@ -277,10 +279,10 @@ export default function PlayerSupportModal({
 
           const hasUnreadAdmin = newMsgs.some((m) => m.senderType === 'admin' && !m.read);
           if (hasUnreadAdmin) {
-            fetch('/api/support', {
+            secureFetch('/api/support', {
               method: 'PUT',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ email: identity.email, role: 'player' })
+              body: JSON.stringify(withSessionAuthBody({ email: identity.email, role: 'player' }))
             }).catch(() => {});
           }
         }
@@ -380,14 +382,15 @@ export default function PlayerSupportModal({
       setEditingMessage(null);
       setInput('');
       try {
-        const res = await fetch('/api/support', {
+        const res = await secureFetch('/api/support', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+          body: JSON.stringify(withSessionAuthBody({
             id: editId,
             message: updatedText,
-            userEmail: identity.email
-          })
+            userEmail: identity.email,
+            role: 'player'
+          }))
         });
         const d = await res.json();
         if (d.success) {
@@ -407,16 +410,16 @@ export default function PlayerSupportModal({
       setDeleteTargetMessage(null);
       setMessages((prev) => prev.filter((m) => m.id !== msgId));
       try {
-        await fetch('/api/support', {
+        await secureFetch('/api/support', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+          body: JSON.stringify(withSessionAuthBody({
             id: msgId,
             action: 'delete_for_me',
             userEmail: identity.email,
             userIdentifier: identity.email,
             role: 'player'
-          })
+          }))
         });
       } catch (err) {
         console.error('Failed to delete message for me:', err);
@@ -435,15 +438,15 @@ export default function PlayerSupportModal({
         )
       );
       try {
-        await fetch('/api/support', {
+        await secureFetch('/api/support', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+          body: JSON.stringify(withSessionAuthBody({
             id: msgId,
             action: 'delete_for_everyone',
             userEmail: identity.email,
             role: 'player'
-          })
+          }))
         });
       } catch (err) {
         console.error('Failed to delete message for everyone:', err);
@@ -464,10 +467,10 @@ export default function PlayerSupportModal({
     setSending(true);
 
     try {
-      const response = await fetch('/api/support', {
+      const response = await secureFetch('/api/support', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        body: JSON.stringify(withSessionAuthBody({
           userEmail: identity.email,
           userName: identity.name,
           message: msgText,
@@ -476,7 +479,7 @@ export default function PlayerSupportModal({
           senderEmail: identity.email,
           replyTo: currentReplyTo,
           distributorId: playerDistributorHint
-        })
+        }))
       });
       const data = await response.json();
       if (data.success) {
@@ -495,15 +498,16 @@ export default function PlayerSupportModal({
     setActiveMenuMsgId(null);
     setReactionPickerMsgId(null);
     try {
-      const res = await fetch('/api/support', {
+      const res = await secureFetch('/api/support', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        body: JSON.stringify(withSessionAuthBody({
           id: msgId,
           action: 'react',
           emoji,
-          userIdentifier: identity.email
-        })
+          userIdentifier: identity.email,
+          role: 'player'
+        }))
       });
       const data = await res.json();
       if (data.success) {

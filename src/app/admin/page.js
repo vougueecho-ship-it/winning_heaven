@@ -14,7 +14,7 @@ import {
   getStaffAuditEmail
 } from '../../lib/adminEnvPublic';
 import { clearAllStaffSessions, validateStaffEpochForEmail } from '../../lib/staffSessionClient';
-import { secureJsonFetcher } from '../../lib/secureFetcher';
+import { secureJsonFetcher, staffApiJson } from '../../lib/secureFetcher';
 
 function envLegacyAdminUser() {
   const email = getPublicAdminEmail();
@@ -239,12 +239,7 @@ export default function AdminPage({ portalName, forcedRole }) {
 
   const handleUpdateUserCoins = async (email, coins) => {
     try {
-      const response = await fetch('/api/users', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, coins })
-      });
-      const data = await response.json();
+      const data = await staffApiJson('PUT', '/api/users', { email, coins });
       if (data.success) {
         showToast(`User coins updated to ${coins}!`, 'success');
         
@@ -261,18 +256,13 @@ export default function AdminPage({ portalName, forcedRole }) {
 
   const handleCreateAdmin = async (adminData) => {
     try {
-      const response = await fetch('/api/auth/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: adminData.email,
-          password: adminData.password,
-          name: adminData.name,
-          role: adminData.role,
-          ...(adminData.allowedGameIds ? { allowedGameIds: adminData.allowedGameIds } : {})
-        })
+      const data = await staffApiJson('POST', '/api/auth/register', {
+        email: adminData.email,
+        password: adminData.password,
+        name: adminData.name,
+        role: adminData.role,
+        ...(adminData.allowedGameIds ? { allowedGameIds: adminData.allowedGameIds } : {})
       });
-      const data = await response.json();
       if (data.success) {
         showToast(`Admin staff account created for ${adminData.name}!`, 'success');
         
@@ -289,22 +279,17 @@ export default function AdminPage({ portalName, forcedRole }) {
 
   const handleUpdateSettings = async (firstDepositBonus, regularDepositBonus, referralBonus, usdtAddress, usdtQrCode, affiliatePayoutNetwork, affiliatePayoutWallet, affiliatePayoutQrCode, affiliatePlatformCommissionRate) => {
     try {
-      const response = await fetch('/api/settings', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          firstDepositBonus,
-          regularDepositBonus,
-          referralBonus,
-          usdtAddress,
-          usdtQrCode,
-          affiliatePayoutNetwork,
-          affiliatePayoutWallet,
-          affiliatePayoutQrCode,
-          affiliatePlatformCommissionRate
-        })
+      const data = await staffApiJson('PUT', '/api/settings', {
+        firstDepositBonus,
+        regularDepositBonus,
+        referralBonus,
+        usdtAddress,
+        usdtQrCode,
+        affiliatePayoutNetwork,
+        affiliatePayoutWallet,
+        affiliatePayoutQrCode,
+        affiliatePlatformCommissionRate
       });
-      const data = await response.json();
       if (data.success) {
         showToast('System settings updated successfully!', 'success');
         
@@ -333,12 +318,14 @@ export default function AdminPage({ portalName, forcedRole }) {
       });
     }
     try {
-      const response = await fetch('/api/coins-notifications', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, status, read, holdNote, processedBy: adminUser?.email || getStaffAuditEmail(), adminEmail: adminUser?.email || '' })
+      const data = await staffApiJson('PUT', '/api/coins-notifications', {
+        id,
+        status,
+        read,
+        holdNote,
+        processedBy: adminUser?.email || getStaffAuditEmail(),
+        adminEmail: adminUser?.email || ''
       });
-      const data = await response.json();
       if (data.success) {
         if (status === 'COMPLETED') {
           showToast('Coin allotment request marked as DONE!', 'success');
@@ -382,12 +369,7 @@ export default function AdminPage({ portalName, forcedRole }) {
       if (openPanelLink !== undefined) body.openPanelLink = openPanelLink;
       if (resetUsedCoins !== undefined) body.resetUsedCoins = Boolean(resetUsedCoins);
 
-      const response = await fetch('/api/games', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      });
-      const data = await response.json();
+      const data = await staffApiJson('PUT', '/api/games', body);
       if (data.success) {
         showToast('Game pool details updated successfully!', 'success');
         mutate('/api/games');
@@ -404,12 +386,7 @@ export default function AdminPage({ portalName, forcedRole }) {
   const handleSaveGame = async (gameItem) => {
     try {
       const method = gameItem.id ? 'PUT' : 'POST';
-      const response = await fetch('/api/games', {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(gameItem)
-      });
-      const data = await response.json();
+      const data = await staffApiJson(method, '/api/games', gameItem);
       if (data.success) {
         showToast(gameItem.id ? `Game updated successfully!` : `Game "${gameItem.title}" created successfully!`, 'success');
         mutate('/api/games');
@@ -426,8 +403,7 @@ export default function AdminPage({ portalName, forcedRole }) {
   const handleDeleteGame = async (id) => {
     if (window.confirm('Are you sure you want to delete this game?')) {
       try {
-        const response = await fetch(`/api/games?id=${id}`, { method: 'DELETE' });
-        const data = await response.json();
+        const data = await staffApiJson('DELETE', `/api/games?id=${encodeURIComponent(id)}`);
         if (data.success) {
           showToast('Game deleted successfully.', 'error');
           mutate('/api/games');
@@ -444,8 +420,7 @@ export default function AdminPage({ portalName, forcedRole }) {
   const handleDeleteUser = async (email) => {
     if (window.confirm(`Delete user account "${email}"?`)) {
       try {
-        const response = await fetch(`/api/users?email=${encodeURIComponent(email)}`, { method: 'DELETE' });
-        const data = await response.json();
+        const data = await staffApiJson('DELETE', `/api/users?email=${encodeURIComponent(email)}`);
         if (data.success) {
           showToast('User account deleted.', 'error');
           mutate((key) => typeof key === 'string' && key.startsWith('/api/users'));
@@ -468,21 +443,16 @@ export default function AdminPage({ portalName, forcedRole }) {
   const handleSaveApprovedAccount = async (credData) => {
     try {
       // Single fast PUT — creates game account + marks READY (same path as Shift Dashboard)
-      const reqResponse = await fetch('/api/account-requests', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: credData.requestId,
-          status: 'READY',
-          gameAccountUsername: credData.username,
-          gameAccountPassword: credData.password,
-          processedBy: adminUser?.email || getStaffAuditEmail(),
-          adminEmail: adminUser?.email || ''
-        })
+      const reqResult = await staffApiJson('PUT', '/api/account-requests', {
+        id: credData.requestId,
+        status: 'READY',
+        gameAccountUsername: credData.username,
+        gameAccountPassword: credData.password,
+        processedBy: adminUser?.email || getStaffAuditEmail(),
+        adminEmail: adminUser?.email || ''
       });
-      const reqResult = await reqResponse.json();
 
-      if (reqResponse.ok && reqResult.success) {
+      if (reqResult.success) {
         showToast(`Account credentials sent to ${credData.userEmail}!`, 'success');
         setCompletedActionIds(prev => ({ ...prev, [credData.requestId]: true }));
         setApproveModalOpen(false);
@@ -508,12 +478,11 @@ export default function AdminPage({ portalName, forcedRole }) {
     mutate((key) => typeof key === 'string' && key.startsWith('/api/coins-notifications'));
 
     try {
-      const response = await fetch('/api/transactions', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: txId, status: 'SUCCESS', processedBy: adminUser?.email || getStaffAuditEmail() })
+      const data = await staffApiJson('PUT', '/api/transactions', {
+        id: txId,
+        status: 'SUCCESS',
+        processedBy: adminUser?.email || getStaffAuditEmail()
       });
-      const data = await response.json();
       if (data.success) {
         // Revalidate again once coins notification is definitely written
         mutate('/api/admin/stats');
@@ -561,12 +530,12 @@ export default function AdminPage({ portalName, forcedRole }) {
 
     setCompletedActionIds(prev => ({ ...prev, [txId]: true }));
     try {
-      const response = await fetch('/api/transactions', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: txId, status: 'FAILED', note: feedbackMsg || 'Declined by Admin', processedBy: adminUser?.email || getStaffAuditEmail() })
+      const data = await staffApiJson('PUT', '/api/transactions', {
+        id: txId,
+        status: 'FAILED',
+        note: feedbackMsg || 'Declined by Admin',
+        processedBy: adminUser?.email || getStaffAuditEmail()
       });
-      const data = await response.json();
       if (data.success) {
         showToast('Transaction set to FAILED status.', 'error');
         
@@ -666,12 +635,7 @@ export default function AdminPage({ portalName, forcedRole }) {
   const handleSaveGateway = async (gtData) => {
     try {
       const method = gtData.id ? 'PUT' : 'POST';
-      const response = await fetch('/api/gateways', {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(gtData)
-      });
-      const data = await response.json();
+      const data = await staffApiJson(method, '/api/gateways', gtData);
       if (data.success) {
         showToast(gtData.id ? `Gateway "${gtData.name}" updated successfully.` : `Gateway "${gtData.name}" created successfully.`, 'success');
         mutate('/api/gateways');
@@ -688,8 +652,7 @@ export default function AdminPage({ portalName, forcedRole }) {
   const handleDeleteGateway = async (id) => {
     if (window.confirm('Are you sure you want to delete this payment gateway?')) {
       try {
-        const response = await fetch(`/api/gateways?id=${id}`, { method: 'DELETE' });
-        const data = await response.json();
+        const data = await staffApiJson('DELETE', `/api/gateways?id=${encodeURIComponent(id)}`);
         if (data.success) {
           showToast('Payment gateway deleted.', 'error');
           mutate('/api/gateways');

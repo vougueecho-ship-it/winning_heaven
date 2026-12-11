@@ -1,10 +1,17 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '../../../../lib/mongodb';
 import { notifyUserAsync } from '../../../../lib/userAlertService';
+import {
+  authFailureResponse,
+  readStaffAuthFromBody,
+  requireStaffPortalAccess
+} from '../../../../lib/staffApiAuth';
+import { hashPassword } from '../../../../lib/passwordAuth';
 
 export async function POST(req) {
   try {
-    const { name, email, referredBy, password } = await req.json();
+    const body = await req.json();
+    const { name, email, referredBy, password } = body;
 
     if (!name || !email) {
       return NextResponse.json(
@@ -13,11 +20,14 @@ export async function POST(req) {
       );
     }
 
-    const cleanEmail = email.toLowerCase().trim();
     const db = await getDb();
+    const auth = readStaffAuthFromBody(body);
+    const access = await requireStaffPortalAccess(db, auth);
+    if (!access.ok) return authFailureResponse(access);
+
+    const cleanEmail = email.toLowerCase().trim();
     const usersCollection = db.collection('users');
 
-    // Check if user already exists
     const existingUser = await usersCollection.findOne({ email: cleanEmail });
     if (existingUser) {
       return NextResponse.json(
@@ -26,16 +36,12 @@ export async function POST(req) {
       );
     }
 
-    // Resolve referrer and inherit distributorId
     let resolvedReferrer = '';
     let inheritedDistributorId = '';
     if (referredBy && referredBy.trim() !== '') {
       const trimmedRef = referredBy.trim();
       const referrer = await usersCollection.findOne({
-        $or: [
-          { email: trimmedRef.toLowerCase() },
-          { referralCode: trimmedRef.toUpperCase() }
-        ]
+        $or: [{ email: trimmedRef.toLowerCase() }, { referralCode: trimmedRef.toUpperCase() }]
       });
       if (referrer) {
         resolvedReferrer = referrer.email;
@@ -43,19 +49,18 @@ export async function POST(req) {
           inheritedDistributorId = referrer.distributorId;
         }
       } else {
-        resolvedReferrer = trimmedRef; // fallback
+        resolvedReferrer = trimmedRef;
       }
     }
 
-    // Generate secure temporary password and a unique referral code
     const tempPassword = password && password.trim() ? password.trim() : Math.random().toString(36).substring(2, 10);
     const uniqueReferral = Math.random().toString(36).substring(2, 7).toUpperCase();
 
     const newUser = {
       name: name.trim(),
       email: cleanEmail,
-      password: tempPassword,
-      role: 'user', // default player role
+      password: hashPassword(tempPassword),
+      role: 'user',
       coins: 0,
       referralCode: uniqueReferral,
       referredBy: resolvedReferrer,
@@ -86,7 +91,7 @@ export async function POST(req) {
       player: {
         name: newUser.name,
         email: newUser.email,
-        password: newUser.password,
+        password: tempPassword,
         referralCode: newUser.referralCode
       }
     });

@@ -9,6 +9,8 @@ import { emailsBelongingToDistributors } from '../../../lib/resolvePlayerDistrib
 import { isDeviceBlocked, trackDeviceSession } from '../../../lib/deviceBlock';
 import {
   authFailureResponse,
+  mergeStaffAuth,
+  readStaffAuthFromBody,
   readStaffAuthFromSearchParams,
   requireStaffOrSelfAccess,
   requireStaffPortalAccess
@@ -464,6 +466,7 @@ export async function GET(req) {
 // POST new support message (Player or Admin reply)
 export async function POST(req) {
   try {
+    const body = await req.json();
     const {
       userEmail,
       userName,
@@ -477,7 +480,7 @@ export async function POST(req) {
       hardwareFingerprint,
       distributorId: clientDistributorId,
       adminDistributorId: clientAdminDistributorId
-    } = await req.json();
+    } = body;
 
     if (!userEmail || !senderType) {
       return NextResponse.json({ success: false, message: 'User email and sender type are required.' }, { status: 400 });
@@ -487,6 +490,18 @@ export async function POST(req) {
     const clientUserAgent = req.headers.get('user-agent') || '';
 
     const db = await getDb();
+    const auth = readStaffAuthFromBody(body);
+    const emailKeyAuth = userEmail.toLowerCase().trim();
+    if (senderType === 'admin') {
+      const access = await requireStaffPortalAccess(db, auth);
+      if (!access.ok) return authFailureResponse(access);
+    } else if (senderType === 'player') {
+      const access = await requireStaffOrSelfAccess(db, auth, emailKeyAuth);
+      if (!access.ok) return authFailureResponse(access);
+    } else {
+      return NextResponse.json({ success: false, message: 'Invalid sender type.' }, { status: 400 });
+    }
+
     const supportCollection = db.collection('supportMessages');
 
     // If message is from a player or guest, enforce permanent device block check
@@ -623,12 +638,23 @@ export async function POST(req) {
 // PUT mark support messages as read
 export async function PUT(req) {
   try {
-    const { email, role } = await req.json();
+    const body = await req.json();
+    const { email, role } = body;
     if (!email) {
       return NextResponse.json({ success: false, message: 'User email is required.' }, { status: 400 });
     }
 
     const db = await getDb();
+    const auth = readStaffAuthFromBody(body);
+    const emailKeyPut = email.toLowerCase().trim();
+    if (role === 'admin') {
+      const access = await requireStaffPortalAccess(db, auth);
+      if (!access.ok) return authFailureResponse(access);
+    } else {
+      const access = await requireStaffOrSelfAccess(db, auth, emailKeyPut);
+      if (!access.ok) return authFailureResponse(access);
+    }
+
     const supportCollection = db.collection('supportMessages');
     const userEmailKey = email.toLowerCase().trim();
 
@@ -672,10 +698,20 @@ export async function PATCH(req) {
     }
 
     const db = await getDb();
+    const auth = readStaffAuthFromBody(body);
     const supportCollection = db.collection('supportMessages');
     const msg = await supportCollection.findOne({ id: String(id) });
     if (!msg) {
       return NextResponse.json({ success: false, message: 'Message not found.' }, { status: 404 });
+    }
+
+    const threadEmail = String(msg.userEmail || '').toLowerCase().trim();
+    if (role === 'admin') {
+      const access = await requireStaffPortalAccess(db, auth);
+      if (!access.ok) return authFailureResponse(access);
+    } else {
+      const access = await requireStaffOrSelfAccess(db, auth, threadEmail);
+      if (!access.ok) return authFailureResponse(access);
     }
 
     const actor = (userIdentifier || senderEmail || userEmail || (role === 'admin' ? 'admin' : 'user')).toLowerCase().trim();
@@ -772,25 +808,20 @@ export async function DELETE(req) {
     const msgId = searchParams.get('id');
 
     const db = await getDb();
+    const auth = mergeStaffAuth(searchParams, null);
     const supportCollection = db.collection('supportMessages');
 
     if (msgId) {
+      const access = await requireStaffPortalAccess(db, auth);
+      if (!access.ok) return authFailureResponse(access);
       await supportCollection.deleteOne({ id: String(msgId) });
       cache.del('admin_stats');
       return NextResponse.json({ success: true, message: 'Message deleted successfully.' });
     }
 
     if (email) {
-      const role = (searchParams.get('role') || '').toLowerCase().trim();
-      if (role !== 'admin') {
-        return NextResponse.json(
-          {
-            success: false,
-            message: 'Only an admin can delete a chat conversation.'
-          },
-          { status: 403 }
-        );
-      }
+      const access = await requireStaffPortalAccess(db, auth);
+      if (!access.ok) return authFailureResponse(access);
 
       const emailKey = email.toLowerCase().trim();
       if (!emailKey) {

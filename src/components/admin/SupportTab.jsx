@@ -5,8 +5,8 @@ import { registerNativeBackHandler } from '../../lib/nativeBack';
 import { ImageLightbox } from '../Modals';
 import { formatDeviceTime } from '../../lib/formatDateTime';
 import DirectChatDepositModal from './DirectChatDepositModal';
-import { resolveProtectedMediaUrl } from '../../lib/staffSessionClient';
-import { secureFetch } from '../../lib/secureFetcher';
+import { appendSessionAuthToUrl, resolveProtectedMediaUrl } from '../../lib/staffSessionClient';
+import { secureFetch, withSessionAuthBody } from '../../lib/secureFetcher';
 
 const QUICK_REACTION_EMOJIS = ['❤️', '👍', '🔥', '😂', '🎰', '👏'];
 
@@ -183,16 +183,16 @@ export default function SupportTab({ adminUser }) {
     setReactionPickerMsgId(null);
     const voter = (adminUser?.email || 'admin').toLowerCase().trim();
     try {
-      const res = await fetch('/api/support', {
+      const res = await secureFetch('/api/support', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        body: JSON.stringify(withSessionAuthBody({
           id: msgId,
           action: 'react',
           emoji,
           userIdentifier: voter,
           role: 'admin'
-        })
+        }))
       });
       const data = await res.json();
       if (data.success) {
@@ -407,10 +407,10 @@ export default function SupportTab({ adminUser }) {
     setIsSubmittingBlock(true);
     try {
       const devInfo = activeDeviceInfo || {};
-      const res = await fetch('/api/admin/devices', {
+      const res = await secureFetch('/api/admin/devices', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        body: JSON.stringify(withSessionAuthBody({
           action: 'block',
           email: activeChatEmail,
           deviceId: devInfo.deviceId || '',
@@ -420,7 +420,7 @@ export default function SupportTab({ adminUser }) {
           reason: blockReason.trim() || 'Permanently blocked from Support Chat by Admin',
           adminRole: adminUser?.role || 'admin',
           adminEmail: adminUser?.email || ''
-        })
+        }))
       });
       const data = await res.json();
       if (data?.success) {
@@ -448,10 +448,10 @@ export default function SupportTab({ adminUser }) {
     setIsSubmittingUnblock(true);
     try {
       const devInfo = activeDeviceInfo || {};
-      const res = await fetch('/api/admin/devices', {
+      const res = await secureFetch('/api/admin/devices', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        body: JSON.stringify(withSessionAuthBody({
           action: 'unblock',
           email: activeChatEmail,
           deviceId: devInfo.deviceId || '',
@@ -460,7 +460,7 @@ export default function SupportTab({ adminUser }) {
           ip: devInfo.ip || '',
           adminRole: adminUser?.role || 'admin',
           adminEmail: adminUser?.email || ''
-        })
+        }))
       });
       const data = await res.json();
       if (data?.success) {
@@ -520,10 +520,10 @@ export default function SupportTab({ adminUser }) {
 
     const markAsRead = async () => {
       try {
-        await fetch('/api/support', {
+        await secureFetch('/api/support', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: activeChatEmail, role: 'admin' })
+          body: JSON.stringify(withSessionAuthBody({ email: activeChatEmail, role: 'admin' }))
         });
         mutateConversations();
       } catch (err) {
@@ -694,15 +694,15 @@ export default function SupportTab({ adminUser }) {
     }, false);
 
     try {
-      await fetch('/api/support', {
+      await secureFetch('/api/support', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        body: JSON.stringify(withSessionAuthBody({
           id: msgId,
           action: 'delete_for_me',
           role: 'admin',
           userIdentifier: 'admin'
-        })
+        }))
       });
     } catch (err) {
       console.error('Delete for me error:', err);
@@ -720,7 +720,7 @@ export default function SupportTab({ adminUser }) {
         role: 'admin'
       });
       if (adminUser?.distributorId) params.set('adminDistributorId', adminUser.distributorId);
-      const res = await fetch(`/api/support?${params.toString()}`, { method: 'DELETE' });
+      const res = await secureFetch(appendSessionAuthToUrl(`/api/support?${params.toString()}`), { method: 'DELETE' });
       const data = await res.json();
       if (!res.ok || !data.success) {
         throw new Error(data.message || 'Could not delete conversation.');
@@ -764,14 +764,14 @@ export default function SupportTab({ adminUser }) {
     }, false);
 
     try {
-      await fetch('/api/support', {
+      await secureFetch('/api/support', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        body: JSON.stringify(withSessionAuthBody({
           id: msgId,
           action: 'delete_for_everyone',
           role: 'admin'
-        })
+        }))
       });
     } catch (err) {
       console.error('Delete for everyone error:', err);
@@ -802,15 +802,15 @@ export default function SupportTab({ adminUser }) {
       }, false);
 
       try {
-        await fetch('/api/support', {
+        await secureFetch('/api/support', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+          body: JSON.stringify(withSessionAuthBody({
             id: editId,
             message: updatedText,
             role: 'admin',
             action: 'edit'
-          })
+          }))
         });
       } catch (err) {
         console.error('Failed to edit admin message:', err);
@@ -865,10 +865,10 @@ export default function SupportTab({ adminUser }) {
     requestAnimationFrame(() => scrollAdminChatToBottom('smooth'));
 
     try {
-      const response = await fetch('/api/support', {
+      const response = await secureFetch('/api/support', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        body: JSON.stringify(withSessionAuthBody({
           userEmail: activeChatEmail,
           userName: activeChatDisplayName || 'Player',
           message: finalMessage,
@@ -877,7 +877,7 @@ export default function SupportTab({ adminUser }) {
           senderEmail: adminUser.email,
           replyTo: currentReplyTo,
           adminDistributorId: adminUser?.distributorId || ''
-        })
+        }))
       });
       const data = await response.json();
       if (data.success) {

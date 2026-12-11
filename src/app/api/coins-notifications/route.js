@@ -9,6 +9,7 @@ import { notifyStaffAndDistributorAsync } from '../../../lib/pushNotifications';
 import { notifyUserAsync } from '../../../lib/userAlertService';
 import {
   authFailureResponse,
+  readStaffAuthFromBody,
   readStaffAuthFromSearchParams,
   requireStaffOrSelfAccess,
   requireStaffPortalAccess
@@ -279,6 +280,10 @@ export async function PUT(req) {
     }
 
     const db = await getDb();
+    const auth = readStaffAuthFromBody(body);
+    const access = await requireStaffPortalAccess(db, auth);
+    if (!access.ok) return authFailureResponse(access);
+
     const notificationsCollection = db.collection('coinsNotifications');
 
     // id may be stored as string or number depending on older inserts

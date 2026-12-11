@@ -19,6 +19,7 @@ import { trackCompleteRegistration, trackDepositPurchase } from '../lib/metaPixe
 import { safeFetchJson, cleanErrorMessage } from '../lib/safeFetch';
 import { initAudioUnlock, playNotificationSound } from '../lib/notificationSound';
 import { initPushAudioListener } from '../lib/pushClient';
+import { withSessionAuthBody } from '../lib/secureFetcher';
 
 const fetcher = async (...args) => {
   try {
@@ -50,7 +51,7 @@ async function uploadDepositProof(txId, screenshot, userEmail) {
       const res = await fetch('/api/transactions/proof', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: txId, screenshot: shot, userEmail })
+        body: JSON.stringify(withSessionAuthBody({ id: txId, screenshot: shot, userEmail }))
       });
       if (res.ok) return true;
 
@@ -646,7 +647,7 @@ export default function Home({ initialAuthTab = '', initialTab = 'main' }) {
       const response = await fetch('/api/account-requests', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ gameTitle, userEmail: session.email })
+        body: JSON.stringify(withSessionAuthBody({ gameTitle, userEmail: session.email }))
       });
       const data = await response.json();
       if (data.success) {
@@ -714,7 +715,7 @@ export default function Home({ initialAuthTab = '', initialTab = 'main' }) {
       const response = await fetch('/api/transactions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(createBody)
+        body: JSON.stringify(withSessionAuthBody(createBody))
       });
       const data = await response.json();
       if (data.success) {

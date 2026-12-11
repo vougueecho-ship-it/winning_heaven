@@ -128,6 +128,18 @@ export function readStaffAuthFromBody(body) {
   };
 }
 
+/** Merge query + JSON body auth (mutations: DELETE often uses query params). */
+export function mergeStaffAuth(searchParams, body) {
+  const q = readStaffAuthFromSearchParams(searchParams);
+  const b = readStaffAuthFromBody(body);
+  return {
+    adminEmail: b.adminEmail || q.adminEmail,
+    staffToken: b.staffToken || q.staffToken,
+    adminRole: b.adminRole || q.adminRole,
+    adminDistributorId: b.adminDistributorId || q.adminDistributorId
+  };
+}
+
 function rolesIncludeStaff(roleCsv) {
   return parseAdminRoles(roleCsv).some((r) => STAFF_ROLE_SET.has(r) && r !== 'user');
 }
@@ -180,15 +192,49 @@ export async function requireStaffOrSelfAccess(db, auth, targetEmail) {
   if (!session.ok) return session;
 
   const roles = parseAdminRoles(session.identity.role);
-  if (roles.some((r) => STAFF_PORTAL_ROLES.includes(r)) || roles.includes('admin')) {
+  const isSuper = roles.includes('admin') || isEnvSuperAdminEmail(session.identity.email);
+  if (isSuper || roles.some((r) => STAFF_PORTAL_ROLES.includes(r))) {
     return { ok: true, identity: session.identity, asStaff: true };
   }
   if (roles.includes('distributor') || roles.includes('distributor_staff')) {
-    return { ok: true, identity: session.identity, asStaff: true };
+    if (!target) {
+      return { ok: false, status: 403, message: 'Access denied.' };
+    }
+    const own = String(session.identity.distributorId || '').trim();
+    const player = await db.collection('users').findOne(
+      { email: target },
+      { projection: { distributorId: 1, role: 1 } }
+    );
+    if (player && String(player.distributorId || '').trim() === own) {
+      return { ok: true, identity: session.identity, asStaff: true };
+    }
+    return { ok: false, status: 403, message: 'Access denied.' };
   }
   if (target && session.identity.email === target) {
     return { ok: true, identity: session.identity, asStaff: false };
   }
+  return { ok: false, status: 403, message: 'Access denied.' };
+}
+
+/** HQ staff portal **or** distributor session scoped to distributorId. */
+export async function requireStaffPortalOrDistributor(db, auth, distributorId = '') {
+  const session = await verifySessionAuth(db, auth);
+  if (!session.ok) return session;
+
+  const roles = parseAdminRoles(session.identity.role);
+  const isSuper = roles.includes('admin') || isEnvSuperAdminEmail(session.identity.email);
+  const isStaffPortal = roles.some((r) => STAFF_PORTAL_ROLES.includes(r));
+
+  if (isSuper || isStaffPortal) {
+    return { ok: true, identity: session.identity, asStaff: true };
+  }
+
+  const want = String(distributorId || auth.adminDistributorId || '').trim();
+  const own = String(session.identity.distributorId || '').trim();
+  if ((roles.includes('distributor') || roles.includes('distributor_staff')) && want && own === want) {
+    return { ok: true, identity: session.identity, asDistributor: true };
+  }
+
   return { ok: false, status: 403, message: 'Access denied.' };
 }
 

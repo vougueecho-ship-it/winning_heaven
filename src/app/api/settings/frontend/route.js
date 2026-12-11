@@ -3,6 +3,11 @@ import { getDb } from '../../../../lib/mongodb';
 import { cache } from '../../../../lib/cache';
 import { compressDataUrlIfNeeded } from '../../../../lib/serverImageCompress';
 import { loadMergedFrontendSettings } from '../../../../lib/playerFrontendSettings';
+import {
+  authFailureResponse,
+  readStaffAuthFromBody,
+  requireStaffPortalAccess
+} from '../../../../lib/staffApiAuth';
 
 const DEFAULT_SETTINGS = {
   id: 'frontend_settings',
@@ -214,6 +219,10 @@ export async function PUT(req) {
   try {
     const body = await req.json();
     const db = await getDb();
+    const auth = readStaffAuthFromBody(body);
+    const access = await requireStaffPortalAccess(db, auth, { superAdminOnly: true });
+    if (!access.ok) return authFailureResponse(access);
+
     const settingsCollection = db.collection('settings');
 
     const updateFields = {};

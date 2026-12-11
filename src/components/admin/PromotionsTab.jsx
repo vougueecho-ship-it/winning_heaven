@@ -4,7 +4,9 @@ import React, { useState, useEffect } from 'react';
 import useSWR from 'swr';
 import { formatDeviceDate } from '../../lib/formatDateTime';
 
-const fetcher = (...args) => fetch(...args).then((res) => res.json());
+import { secureJsonFetcher, staffApiJson } from '../../lib/secureFetcher';
+
+const fetcher = secureJsonFetcher;
 
 export default function PromotionsTab({ adminUser }) {
   const [activeSubTab, setActiveSubTab] = useState('segments'); // 'segments' | 'broadcast'
@@ -109,22 +111,17 @@ export default function PromotionsTab({ adminUser }) {
 
     setIsBroadcasting(true);
     try {
-      const res = await fetch('/api/promotions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: promoTitle.trim(),
-          message: promoMessage.trim(),
-          targetGroup: promoTarget,
-          dispatchChannel,
-          image: promoImage.trim(),
-          promoType,
-          freeplayAmount: promoType === 'freeplay' ? parseFloat(promoFreeplayAmount) || 0 : 0,
-          bonusPercent: promoType === 'deposit_bonus' ? parseFloat(promoBonusPercent) || 0 : 0,
-          adminDistributorId: adminUser?.distributorId || ''
-        })
+      const data = await staffApiJson('POST', '/api/promotions', {
+        title: promoTitle.trim(),
+        message: promoMessage.trim(),
+        targetGroup: promoTarget,
+        dispatchChannel,
+        image: promoImage.trim(),
+        promoType,
+        freeplayAmount: promoType === 'freeplay' ? parseFloat(promoFreeplayAmount) || 0 : 0,
+        bonusPercent: promoType === 'deposit_bonus' ? parseFloat(promoBonusPercent) || 0 : 0,
+        adminDistributorId: adminUser?.distributorId || ''
       });
-      const data = await res.json();
       if (data.success) {
         alert('Promotion successfully broadcasted to target players!');
         setPromoTitle('');
@@ -152,8 +149,7 @@ export default function PromotionsTab({ adminUser }) {
       return;
     }
     try {
-      const res = await fetch(`/api/promotions?id=${id}`, { method: 'DELETE' });
-      const data = await res.json();
+      const data = await staffApiJson('DELETE', `/api/promotions?id=${encodeURIComponent(id)}&adminDistributorId=${encodeURIComponent(adminUser?.distributorId || '')}`);
       if (data.success) {
         mutatePromos();
       } else {

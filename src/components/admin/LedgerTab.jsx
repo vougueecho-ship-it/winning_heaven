@@ -7,6 +7,7 @@ import GatewayRevenueBreakdown from './GatewayRevenueBreakdown';
 import { compressImageFile } from '../../lib/imageCompress';
 import { formatDeviceDateTime } from '../../lib/formatDateTime';
 import { getStaffAuditEmail } from '../../lib/adminEnvPublic';
+import { staffApiJson } from '../../lib/secureFetcher';
 
 let memoryLedgerCache = {};
 
@@ -128,19 +129,14 @@ export default function LedgerTab({
         await handleApprove(targetStatusTx.id);
         alert('Transaction re-approved successfully!');
       } else if (targetNewStatus === 'FAILED') {
-        const res = await fetch('/api/transactions', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            id: targetStatusTx.id,
-            status: 'FAILED',
-            note: overrideReason.trim() || 'Declined by Admin',
-            rejectionReason: overrideReason.trim() || 'Declined by Admin',
-            processedBy: adminUser?.email || getStaffAuditEmail()
-          })
+        const resData = await staffApiJson('PUT', '/api/transactions', {
+          id: targetStatusTx.id,
+          status: 'FAILED',
+          note: overrideReason.trim() || 'Declined by Admin',
+          rejectionReason: overrideReason.trim() || 'Declined by Admin',
+          processedBy: adminUser?.email || getStaffAuditEmail()
         });
-        const resData = await res.json();
-        if (res.ok && resData.success) {
+        if (resData.success) {
           alert('Transaction status changed to FAILED!');
         } else {
           alert(resData.message || 'Failed to update transaction status.');
@@ -267,20 +263,12 @@ export default function LedgerTab({
     );
 
     try {
-      const response = await fetch('/api/transactions', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const data = await response.json().catch(() => null);
+      const data = await staffApiJson('PUT', '/api/transactions', payload).catch(() => null);
       if (data?.success) {
         mutate();
       } else {
-        const hint =
-          response.status === 413 || response.status === 502 || response.status === 504
-            ? ' Receipt photo may be too large — try a smaller/clearer screenshot.'
-            : '';
-        alert((data?.message || `Failed to process payout (${response.status}).`) + hint);
+        const hint = '';
+        alert((data?.message || 'Failed to process payout.') + hint);
         mutate(); // restore list from server
       }
     } catch (err) {

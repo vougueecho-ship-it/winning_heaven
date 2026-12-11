@@ -8,6 +8,12 @@ import {
   isBuiltinAmountTemplate,
   isHttpPayUrl
 } from '../../../lib/gatewayPayLink';
+import {
+  authFailureResponse,
+  mergeStaffAuth,
+  readStaffAuthFromBody,
+  requireStaffPortalAccess
+} from '../../../lib/staffApiAuth';
 
 function sanitizeStoredRedirectUrl(redirectUrl) {
   const url = String(redirectUrl || '').trim();
@@ -84,6 +90,11 @@ export async function POST(req) {
       return NextResponse.json({ success: false, message: 'Gateway name is required.' }, { status: 400 });
     }
 
+    const db = await getDb();
+    const auth = readStaffAuthFromBody(gateway);
+    const access = await requireStaffPortalAccess(db, auth, { superAdminOnly: true });
+    if (!access.ok) return authFailureResponse(access);
+
     const theme = gateway.theme || 'chime';
     const depositMode = gateway.depositMode === 'support_request' ? 'support_request' : 'active';
     const isVisibleOnDeposit = gateway.isVisibleOnDeposit !== false;
@@ -107,7 +118,6 @@ export async function POST(req) {
         { status: 400 }
       );
     }
-    const db = await getDb();
     const gatewaysCollection = db.collection('gateways');
 
     const newGateway = {
@@ -155,6 +165,10 @@ export async function PUT(req) {
     }
 
     const db = await getDb();
+    const auth = readStaffAuthFromBody(gateway);
+    const access = await requireStaffPortalAccess(db, auth, { superAdminOnly: true });
+    if (!access.ok) return authFailureResponse(access);
+
     const gatewaysCollection = db.collection('gateways');
 
     const theme = gateway.theme || 'chime';
@@ -224,6 +238,9 @@ export async function DELETE(req) {
     }
 
     const db = await getDb();
+    const auth = mergeStaffAuth(searchParams, null);
+    const access = await requireStaffPortalAccess(db, auth, { superAdminOnly: true });
+    if (!access.ok) return authFailureResponse(access);
     const gatewaysCollection = db.collection('gateways');
 
     await gatewaysCollection.deleteOne({ id });

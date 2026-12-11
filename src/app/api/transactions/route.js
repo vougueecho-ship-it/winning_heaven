@@ -20,6 +20,7 @@ import {
 import { loadMergedFrontendSettingsForEmail } from '../../../lib/playerFrontendSettings';
 import {
   authFailureResponse,
+  readStaffAuthFromBody,
   readStaffAuthFromSearchParams,
   requireStaffOrSelfAccess,
   requireStaffPortalAccess
@@ -297,9 +298,12 @@ export async function POST(req) {
     }
 
     const db = await getDb();
-    const transactionsCollection = db.collection('transactions');
-
     const userEmail = newTx.userEmail.toLowerCase().trim();
+    const auth = readStaffAuthFromBody(newTx);
+    const access = await requireStaffOrSelfAccess(db, auth, userEmail);
+    if (!access.ok) return authFailureResponse(access);
+
+    const transactionsCollection = db.collection('transactions');
 
     // Check device / user permanent block
     const isBlocked = await isDeviceBlocked(db, newTx.deviceId, newTx.deviceFingerprint, newTx.hardwareFingerprint, userEmail);
@@ -1146,6 +1150,10 @@ export async function PUT(req) {
     }
 
     const db = await getDb();
+    const auth = readStaffAuthFromBody(body);
+    const access = await requireStaffPortalAccess(db, auth);
+    if (!access.ok) return authFailureResponse(access);
+
     const transactionsCollection = db.collection('transactions');
 
     // Slim read for approve/reject — never load multi-MB screenshots into memory

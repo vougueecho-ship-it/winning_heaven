@@ -3,6 +3,7 @@ import { getDb } from '../../../lib/mongodb';
 import { cache } from '../../../lib/cache';
 import {
   authFailureResponse,
+  readStaffAuthFromBody,
   readStaffAuthFromSearchParams,
   requireStaffPortalAccess
 } from '../../../lib/staffApiAuth';
@@ -170,6 +171,12 @@ export async function GET(req) {
 // PUT / POST update settings (Super Admin only)
 export async function PUT(req) {
   try {
+    const body = await req.json();
+    const db = await getDb();
+    const auth = readStaffAuthFromBody(body);
+    const access = await requireStaffPortalAccess(db, auth, { superAdminOnly: true });
+    if (!access.ok) return authFailureResponse(access);
+
     const {
       firstDepositBonus,
       regularDepositBonus,
@@ -196,9 +203,8 @@ export async function PUT(req) {
       adPaymentQrCode,
       adBudgetLimit,
       enforceDeviceLimit
-    } = await req.json();
+    } = body;
 
-    const db = await getDb();
     const settingsCollection = db.collection('settings');
 
     const updateFields = {};

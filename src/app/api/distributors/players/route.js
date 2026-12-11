@@ -8,6 +8,14 @@ import {
   wipePlayerGameAccess
 } from '../../../../lib/sessionRevoke';
 import { notifyUserAsync } from '../../../../lib/userAlertService';
+import {
+  authFailureResponse,
+  mergeStaffAuth,
+  readStaffAuthFromBody,
+  readStaffAuthFromSearchParams,
+  requireStaffPortalOrDistributor
+} from '../../../../lib/staffApiAuth';
+import { hashPassword } from '../../../../lib/passwordAuth';
 
 // GET players for a distributor (Fallback or direct list)
 export async function GET(req) {
@@ -20,6 +28,10 @@ export async function GET(req) {
     }
 
     const db = await getDb();
+    const auth = readStaffAuthFromSearchParams(searchParams);
+    const access = await requireStaffPortalOrDistributor(db, auth, distributorId);
+    if (!access.ok) return authFailureResponse(access);
+
     const usersCollection = db.collection('users');
     const players = await usersCollection.find({ distributorId, role: 'user' }).toArray();
 
@@ -33,7 +45,8 @@ export async function GET(req) {
 // POST create player under distributor
 export async function POST(req) {
   try {
-    const { name, email, password, distributorId } = await req.json();
+    const body = await req.json();
+    const { name, email, password, distributorId } = body;
 
     if (!name || !email || !password || !distributorId) {
       return NextResponse.json({ success: false, message: 'Name, email, password and distributorId are required.' }, { status: 400 });
@@ -41,6 +54,9 @@ export async function POST(req) {
 
     const cleanEmail = email.toLowerCase().trim();
     const db = await getDb();
+    const auth = readStaffAuthFromBody(body);
+    const access = await requireStaffPortalOrDistributor(db, auth, distributorId);
+    if (!access.ok) return authFailureResponse(access);
     
     // Check distributor exists
     const distributor = await db.collection('distributors').findOne({ id: distributorId });
@@ -59,7 +75,7 @@ export async function POST(req) {
     const newUser = {
       name: name.trim(),
       email: cleanEmail,
-      password: password.trim(),
+      password: hashPassword(password.trim()),
       role: 'user',
       coins: 0,
       referralCode: uniqueReferral,
@@ -109,7 +125,8 @@ export async function POST(req) {
 // PUT reset player password under distributor
 export async function PUT(req) {
   try {
-    const { email, password, distributorId } = await req.json();
+    const body = await req.json();
+    const { email, password, distributorId } = body;
 
     if (!email || !password || !distributorId) {
       return NextResponse.json({ success: false, message: 'Email, password and distributorId are required.' }, { status: 400 });
@@ -117,6 +134,9 @@ export async function PUT(req) {
 
     const cleanEmail = email.toLowerCase().trim();
     const db = await getDb();
+    const auth = readStaffAuthFromBody(body);
+    const access = await requireStaffPortalOrDistributor(db, auth, distributorId);
+    if (!access.ok) return authFailureResponse(access);
 
     // Verify player belongs to this distributor
     const player = await db.collection('users').findOne({ email: cleanEmail, distributorId });
@@ -126,7 +146,7 @@ export async function PUT(req) {
 
     await db.collection('users').updateOne(
       { email: cleanEmail },
-      { $set: { password: password.trim() } }
+      { $set: { password: hashPassword(password.trim()) } }
     );
 
     notifyUserAsync(db, {
@@ -155,15 +175,16 @@ export async function DELETE(req) {
     let email = null;
     let distributorId = null;
     let mode = 'release';
+    let deleteBody = null;
+    const { searchParams } = new URL(req.url);
 
     const contentType = req.headers.get('content-type') || '';
     if (contentType.includes('application/json')) {
-      const body = await req.json();
-      email = body.email;
-      distributorId = body.distributorId;
-      mode = (body.mode || 'block').toLowerCase();
+      deleteBody = await req.json();
+      email = deleteBody.email;
+      distributorId = deleteBody.distributorId;
+      mode = (deleteBody.mode || 'block').toLowerCase();
     } else {
-      const { searchParams } = new URL(req.url);
       email = searchParams.get('email');
       distributorId = searchParams.get('distributorId');
       mode = 'release';
@@ -175,6 +196,9 @@ export async function DELETE(req) {
 
     const cleanEmail = email.toLowerCase().trim();
     const db = await getDb();
+    const auth = mergeStaffAuth(searchParams, deleteBody);
+    const access = await requireStaffPortalOrDistributor(db, auth, distributorId);
+    if (!access.ok) return authFailureResponse(access);
 
     const player = await db.collection('users').findOne({ email: cleanEmail, distributorId });
     if (!player) {

@@ -1,27 +1,26 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '../../../../lib/mongodb';
 import { blockDevicePermanently, unlinkDeviceRecord, unblockDevice, trackDeviceSession, parseUserAgent, getRolePostTitle } from '../../../../lib/deviceBlock';
-import { getAdminEmail, isEnvSuperAdminEmail } from '../../../../lib/adminEnv';
-
-function isSuperAdminUser(adminRole, adminEmail) {
-  if (adminRole) {
-    const roles = String(adminRole).toLowerCase().split(',').map(r => r.trim());
-    if (roles.some(r => ['admin', 'super_admin', 'support_admin', 'support', 'operation_admin'].includes(r))) return true;
-  }
-  return isEnvSuperAdminEmail(adminEmail);
-}
+import { getAdminEmail } from '../../../../lib/adminEnv';
+import {
+  authFailureResponse,
+  mergeStaffAuth,
+  readStaffAuthFromBody,
+  readStaffAuthFromSearchParams,
+  requireStaffPortalAccess
+} from '../../../../lib/staffApiAuth';
 
 // GET list of active & inactive & blocked devices (Super Admin Only)
 // Active devices are prioritized at the top!
 export async function GET(req) {
   try {
     const { searchParams } = new URL(req.url);
-    const adminRole = searchParams.get('adminRole') || '';
-    const adminEmail = searchParams.get('adminEmail') || '';
+    const db = await getDb();
+    const auth = readStaffAuthFromSearchParams(searchParams);
+    const access = await requireStaffPortalAccess(db, auth);
+    if (!access.ok) return authFailureResponse(access);
 
-    if (!isSuperAdminUser(adminRole, adminEmail)) {
-      return NextResponse.json({ success: false, message: 'Access denied. Super Admin access required.' }, { status: 403 });
-    }
+    const adminEmail = auth.adminEmail || searchParams.get('adminEmail') || '';
 
     const search = searchParams.get('search') || '';
     const roleFilter = searchParams.get('role') || '';
@@ -29,7 +28,6 @@ export async function GET(req) {
     const page = parseInt(searchParams.get('page') || '1', 10);
     const limit = parseInt(searchParams.get('limit') || '50', 10);
 
-    const db = await getDb();
     const sessionsCollection = db.collection('deviceSessions');
     const blockedCollection = db.collection('blockedDevices');
 
@@ -436,13 +434,13 @@ export async function GET(req) {
 // POST perform device operations: block, unblock, or unlink (Super Admin & Staff)
 export async function POST(req) {
   try {
-    const { action, adminRole, adminEmail, email, deviceId, deviceFingerprint, hardwareFingerprint, ip, reason } = await req.json();
-
-    if (!isSuperAdminUser(adminRole, adminEmail)) {
-      return NextResponse.json({ success: false, message: 'Access denied. Authorized Admin access required.' }, { status: 403 });
-    }
+    const body = await req.json();
+    const { action, adminEmail, email, deviceId, deviceFingerprint, hardwareFingerprint, ip, reason } = body;
 
     const db = await getDb();
+    const auth = readStaffAuthFromBody(body);
+    const access = await requireStaffPortalAccess(db, auth);
+    if (!access.ok) return authFailureResponse(access);
 
     // 1. Unlink / Release Device Lock
     if (action === 'unlink' || action === 'release_lock') {
@@ -502,21 +500,18 @@ export async function POST(req) {
 export async function DELETE(req) {
   try {
     const { searchParams } = new URL(req.url);
-    const adminRole = searchParams.get('adminRole') || '';
-    const adminEmail = searchParams.get('adminEmail') || '';
     const email = searchParams.get('email') || '';
     const deviceId = searchParams.get('deviceId') || '';
     const deviceFingerprint = searchParams.get('deviceFingerprint') || '';
-
-    if (!isSuperAdminUser(adminRole, adminEmail)) {
-      return NextResponse.json({ success: false, message: 'Access denied. Super Admin access required.' }, { status: 403 });
-    }
 
     if (!email && !deviceId && !deviceFingerprint) {
       return NextResponse.json({ success: false, message: 'Email, Device ID, or Fingerprint is required to unlink a device.' }, { status: 400 });
     }
 
     const db = await getDb();
+    const auth = mergeStaffAuth(searchParams, null);
+    const access = await requireStaffPortalAccess(db, auth);
+    if (!access.ok) return authFailureResponse(access);
     const result = await unlinkDeviceRecord(db, { email, deviceId, deviceFingerprint });
 
     return NextResponse.json({

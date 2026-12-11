@@ -11,6 +11,7 @@ import { isDeviceBlocked } from '../../../lib/deviceBlock';
 import { excludeAwaitingCoinsApprovalFilter } from '../../../lib/credentialsAccountRequest';
 import {
   authFailureResponse,
+  readStaffAuthFromBody,
   readStaffAuthFromSearchParams,
   requireStaffOrSelfAccess,
   requireStaffPortalAccess
@@ -578,7 +579,8 @@ export async function GET(req) {
 // POST new request (Player submission)
 export async function POST(req) {
   try {
-    const { gameTitle, userEmail } = await req.json();
+    const body = await req.json();
+    const { gameTitle, userEmail } = body;
 
     if (!gameTitle || !userEmail) {
       return NextResponse.json({ success: false, message: 'Game title and email are required.' }, { status: 400 });
@@ -586,6 +588,9 @@ export async function POST(req) {
 
     const cleanEmail = userEmail.toLowerCase().trim();
     const db = await getDb();
+    const auth = readStaffAuthFromBody(body);
+    const access = await requireStaffOrSelfAccess(db, auth, cleanEmail);
+    if (!access.ok) return authFailureResponse(access);
 
     // Check device / user permanent block
     const isBlocked = await isDeviceBlocked(db, null, null, null, cleanEmail);
@@ -773,6 +778,10 @@ export async function PUT(req) {
     }
 
     const db = await getDb();
+    const auth = readStaffAuthFromBody(body);
+    const access = await requireStaffPortalAccess(db, auth);
+    if (!access.ok) return authFailureResponse(access);
+
     const requestsCollection = db.collection('accountRequests');
 
     const idStr = String(id);

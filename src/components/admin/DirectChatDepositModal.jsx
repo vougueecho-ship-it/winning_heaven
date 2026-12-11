@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import PanelModalBackdrop from '../PanelModalBackdrop';
+import { staffApiJson } from '../../lib/secureFetcher';
 
 // Common payment gateway fallback presets
 const GATEWAY_FALLBACK_PRESETS = [
@@ -217,32 +218,27 @@ export default function DirectChatDepositModal({
 
     setSubmitting(true);
     try {
-      const res = await fetch('/api/admin/chat-deposit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userEmail: playerEmail,
-          depositAmount: amt,
-          gateway: selectedGateway,
-          gatewayTag,
-          senderTag,
-          gameTitle: selectedGameTitle,
-          coinsLoaded: coins,
-          bonusPercent: bonusPreset === '100' ? 100 : (bonusPreset === '50' ? 50 : 0),
-          bonusAmount: Math.max(0, coins - amt),
-          gameUsername,
-          gamePassword,
-          createOrUpdateAccount: true,
-          postToChat,
-          note: paymentNote,
-          adminEmail: adminUser?.email,
-          adminName: adminUser?.name || 'Support Staff',
-          adminRole: adminUser?.role || 'staff'
-        })
+      const data = await staffApiJson('POST', '/api/admin/chat-deposit', {
+        userEmail: playerEmail,
+        depositAmount: amt,
+        gateway: selectedGateway,
+        gatewayTag,
+        senderTag,
+        gameTitle: selectedGameTitle,
+        coinsLoaded: coins,
+        bonusPercent: bonusPreset === '100' ? 100 : (bonusPreset === '50' ? 50 : 0),
+        bonusAmount: Math.max(0, coins - amt),
+        gameUsername,
+        gamePassword,
+        createOrUpdateAccount: true,
+        postToChat,
+        note: paymentNote,
+        adminEmail: adminUser?.email,
+        adminName: adminUser?.name || 'Support Staff',
+        adminRole: adminUser?.role || 'staff'
       });
 
-      const data = await res.json();
-      if (!res.ok || !data.success) {
+      if (!data.success) {
         throw new Error(data.message || 'Failed to process chat deposit.');
       }
 

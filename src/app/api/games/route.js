@@ -3,6 +3,13 @@ import { getDb } from '../../../lib/mongodb';
 import { cache } from '../../../lib/cache';
 import { jsonOk } from '../../../lib/apiResponse';
 import { isGameImageProxyUrl, toPublicGames, toPublicGameImage } from '../../../lib/gameImages';
+import {
+  authFailureResponse,
+  mergeStaffAuth,
+  readStaffAuthFromBody,
+  requireStaffPortalAccess,
+  requireStaffPortalOrDistributor
+} from '../../../lib/staffApiAuth';
 
 // GET all games
 export async function GET(req) {
@@ -119,6 +126,12 @@ export async function POST(req) {
     }
 
     const db = await getDb();
+    const auth = readStaffAuthFromBody(game);
+    const ownerDist = String(game.ownerDistributorId || '').trim();
+    const access = ownerDist
+      ? await requireStaffPortalOrDistributor(db, auth, ownerDist)
+      : await requireStaffPortalAccess(db, auth, { superAdminOnly: true });
+    if (!access.ok) return authFailureResponse(access);
     const gamesCollection = db.collection('games');
 
     const newGame = {
@@ -164,9 +177,12 @@ export async function PUT(req) {
     }
 
     const db = await getDb();
+    const auth = readStaffAuthFromBody(game);
     const gamesCollection = db.collection('games');
 
     if (game.distributorId) {
+      const access = await requireStaffPortalOrDistributor(db, auth, game.distributorId);
+      if (!access.ok) return authFailureResponse(access);
       const updateDoc = {
         distributorId: game.distributorId,
         gameId: game.id,
@@ -184,6 +200,9 @@ export async function PUT(req) {
       cache.del(`games_${game.distributorId}`);
       return NextResponse.json({ success: true, message: 'Distributor game pool updated successfully!' });
     }
+
+    const access = await requireStaffPortalAccess(db, auth, { superAdminOnly: true });
+    if (!access.ok) return authFailureResponse(access);
 
     const updateFields = {
       title: game.title,
@@ -233,6 +252,10 @@ export async function DELETE(req) {
     }
 
     const db = await getDb();
+    const auth = mergeStaffAuth(searchParams, null);
+    const access = await requireStaffPortalAccess(db, auth, { superAdminOnly: true });
+    if (!access.ok) return authFailureResponse(access);
+
     const gamesCollection = db.collection('games');
 
     await gamesCollection.deleteOne({ id });

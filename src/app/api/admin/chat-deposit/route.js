@@ -3,6 +3,11 @@ import { getDb } from '../../../../lib/mongodb';
 import { cache } from '../../../../lib/cache';
 import { publishAdminEvent } from '../../../../lib/adminEvents';
 import { notifyUserAsync } from '../../../../lib/userAlertService';
+import {
+  authFailureResponse,
+  readStaffAuthFromBody,
+  requireStaffPortalAccess
+} from '../../../../lib/staffApiAuth';
 
 export async function POST(req) {
   try {
@@ -54,6 +59,9 @@ export async function POST(req) {
     }
 
     const db = await getDb();
+    const auth = readStaffAuthFromBody(body);
+    const access = await requireStaffPortalAccess(db, auth);
+    if (!access.ok) return authFailureResponse(access);
 
     // Fetch player profile
     const userDoc = await db.collection('users').findOne({ email: cleanEmail });

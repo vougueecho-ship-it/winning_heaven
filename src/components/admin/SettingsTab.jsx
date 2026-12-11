@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import useSWR from 'swr';
 
-import { secureJsonFetcher } from '../../lib/secureFetcher';
+import { secureJsonFetcher, staffApiJson } from '../../lib/secureFetcher';
 
 const fetcher = secureJsonFetcher;
 
@@ -96,38 +96,33 @@ export default function SettingsTab({ onUpdateSettings }) {
     if (isSaving) return;
     setIsSaving(true);
     try {
-      const res = await fetch('/api/settings', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          firstDepositBonus: Number(firstBonusInput),
-          regularDepositBonus: Number(regularBonusInput),
-          referralBonus: Number(referralBonusInput),
-          usdtAddress: usdtAddressInput.trim(),
-          usdtQrCode: usdtQrCodeInput,
-          affiliatePayoutNetwork,
-          affiliatePayoutWallet,
-          affiliatePayoutQrCode,
-          affiliatePayoutWalletBEP20,
-          affiliatePayoutQrBEP20,
-          affiliatePlatformCommissionRate: Number(affiliatePlatformCommissionRate),
-          adPaymentNetwork,
-          adPaymentWallet: adPaymentWallet.trim(),
-          adPaymentQrCode,
-          adBudgetLimit: Number(adBudgetLimit),
-          enforceDeviceLimit: Boolean(enforceDeviceLimitInput),
-          freeplayMinWithdraw: Number(freeplayMinWithdraw),
-          defaultMinWithdraw: Number(defaultMinWithdraw),
-          withdrawTier1Multiplier: Number(withdrawTier1Multiplier),
-          withdrawTier2Multiplier: Number(withdrawTier2Multiplier),
-          withdrawTier1MinDeposit: Number(withdrawTier1MinDeposit),
-          withdrawTier1MaxDeposit: Number(withdrawTier1MaxDeposit),
-          withdrawTier1Basis,
-          withdrawTier2Basis,
-          withdrawCalculationBasis
-        })
+      const data = await staffApiJson('PUT', '/api/settings', {
+        firstDepositBonus: Number(firstBonusInput),
+        regularDepositBonus: Number(regularBonusInput),
+        referralBonus: Number(referralBonusInput),
+        usdtAddress: usdtAddressInput.trim(),
+        usdtQrCode: usdtQrCodeInput,
+        affiliatePayoutNetwork,
+        affiliatePayoutWallet,
+        affiliatePayoutQrCode,
+        affiliatePayoutWalletBEP20,
+        affiliatePayoutQrBEP20,
+        affiliatePlatformCommissionRate: Number(affiliatePlatformCommissionRate),
+        adPaymentNetwork,
+        adPaymentWallet: adPaymentWallet.trim(),
+        adPaymentQrCode,
+        adBudgetLimit: Number(adBudgetLimit),
+        enforceDeviceLimit: Boolean(enforceDeviceLimitInput),
+        freeplayMinWithdraw: Number(freeplayMinWithdraw),
+        defaultMinWithdraw: Number(defaultMinWithdraw),
+        withdrawTier1Multiplier: Number(withdrawTier1Multiplier),
+        withdrawTier2Multiplier: Number(withdrawTier2Multiplier),
+        withdrawTier1MinDeposit: Number(withdrawTier1MinDeposit),
+        withdrawTier1MaxDeposit: Number(withdrawTier1MaxDeposit),
+        withdrawTier1Basis,
+        withdrawTier2Basis,
+        withdrawCalculationBasis
       });
-      const data = await res.json();
       if (data.success) {
         setSaveSuccess(true);
         mutate();

@@ -6,6 +6,7 @@ import usePollingSWR from '../../hooks/usePollingSWR';
 import { POLL } from '../../lib/pollingConfig';
 import { formatDeviceDateTime } from '../../lib/formatDateTime';
 import { getStaffAuditEmail } from '../../lib/adminEnvPublic';
+import { staffApiJson } from '../../lib/secureFetcher';
 
 export default function TxSearchTab({ onInspectProof, adminUser }) {
   const [historySearch, setHistorySearch] = useState('');
@@ -56,19 +57,14 @@ export default function TxSearchTab({ onInspectProof, adminUser }) {
     if (!targetStatusTx || !targetNewStatus) return;
     setIsSubmittingStatus(true);
     try {
-      const res = await fetch('/api/transactions', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: targetStatusTx.id,
-          status: targetNewStatus,
-          note: overrideReason.trim() || (targetNewStatus === 'SUCCESS' ? 'Re-approved by admin' : 'Declined by Admin'),
-          rejectionReason: overrideReason.trim() || (targetNewStatus === 'SUCCESS' ? '' : 'Declined by Admin'),
-          processedBy: adminUser?.email || getStaffAuditEmail()
-        })
+      const resData = await staffApiJson('PUT', '/api/transactions', {
+        id: targetStatusTx.id,
+        status: targetNewStatus,
+        note: overrideReason.trim() || (targetNewStatus === 'SUCCESS' ? 'Re-approved by admin' : 'Declined by Admin'),
+        rejectionReason: overrideReason.trim() || (targetNewStatus === 'SUCCESS' ? '' : 'Declined by Admin'),
+        processedBy: adminUser?.email || getStaffAuditEmail()
       });
-      const resData = await res.json();
-      if (res.ok && resData.success) {
+      if (resData.success) {
         alert(targetNewStatus === 'SUCCESS' ? 'Transaction re-approved successfully!' : 'Transaction status changed to FAILED!');
       } else {
         alert(resData.message || 'Failed to update transaction status.');

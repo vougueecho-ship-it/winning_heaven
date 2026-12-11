@@ -1,6 +1,14 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '../../../../lib/mongodb';
 import { purgeAccountAccess } from '../../../../lib/sessionRevoke';
+import {
+  authFailureResponse,
+  mergeStaffAuth,
+  readStaffAuthFromBody,
+  readStaffAuthFromSearchParams,
+  requireStaffPortalOrDistributor
+} from '../../../../lib/staffApiAuth';
+import { hashPassword } from '../../../../lib/passwordAuth';
 
 // GET distributor staff list
 export async function GET(req) {
@@ -13,6 +21,10 @@ export async function GET(req) {
     }
 
     const db = await getDb();
+    const auth = readStaffAuthFromSearchParams(searchParams);
+    const access = await requireStaffPortalOrDistributor(db, auth, distributorId);
+    if (!access.ok) return authFailureResponse(access);
+
     const usersCollection = db.collection('users');
 
     // Find all users with staff roles belonging to this distributor
@@ -31,7 +43,8 @@ export async function GET(req) {
 // POST register distributor staff
 export async function POST(req) {
   try {
-    const { name, email, password, role, distributorId, allowedGameIds } = await req.json();
+    const body = await req.json();
+    const { name, email, password, role, distributorId, allowedGameIds } = body;
 
     if (!distributorId) {
       return NextResponse.json({ success: false, message: 'Distributor ID is required.' }, { status: 400 });
@@ -41,6 +54,10 @@ export async function POST(req) {
     }
 
     const db = await getDb();
+    const auth = readStaffAuthFromBody(body);
+    const access = await requireStaffPortalOrDistributor(db, auth, distributorId);
+    if (!access.ok) return authFailureResponse(access);
+
     const usersCollection = db.collection('users');
 
     // Check if user already exists
@@ -52,7 +69,7 @@ export async function POST(req) {
     const newStaff = {
       name: name.trim(),
       email: email.toLowerCase().trim(),
-      password: password.trim(),
+      password: hashPassword(password.trim()),
       role: role.trim(),
       coins: 0,
       distributorId: distributorId,
@@ -80,19 +97,24 @@ export async function POST(req) {
 // PUT edit distributor staff
 export async function PUT(req) {
   try {
-    const { name, email, password, role, distributorId, allowedGameIds } = await req.json();
+    const body = await req.json();
+    const { name, email, password, role, distributorId, allowedGameIds } = body;
 
     if (!email || !distributorId) {
       return NextResponse.json({ success: false, message: 'Staff Email and Distributor ID are required.' }, { status: 400 });
     }
 
     const db = await getDb();
+    const auth = readStaffAuthFromBody(body);
+    const access = await requireStaffPortalOrDistributor(db, auth, distributorId);
+    if (!access.ok) return authFailureResponse(access);
+
     const usersCollection = db.collection('users');
 
     const updateFields = {};
     if (name !== undefined) updateFields.name = name.trim();
     if (role !== undefined) updateFields.role = role.trim();
-    if (password !== undefined && password.trim() !== '') updateFields.password = password.trim();
+    if (password !== undefined && password.trim() !== '') updateFields.password = hashPassword(password.trim());
     if (allowedGameIds !== undefined) {
       const targetRole = role !== undefined ? role.trim() : (await usersCollection.findOne({ email: email.toLowerCase().trim(), distributorId }))?.role;
       if (targetRole === 'coins_admin') {
@@ -135,6 +157,10 @@ export async function DELETE(req) {
     }
 
     const db = await getDb();
+    const auth = mergeStaffAuth(searchParams, null);
+    const access = await requireStaffPortalOrDistributor(db, auth, distributorId);
+    if (!access.ok) return authFailureResponse(access);
+
     const usersCollection = db.collection('users');
     const cleanEmail = email.toLowerCase().trim();
 

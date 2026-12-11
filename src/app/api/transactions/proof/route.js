@@ -2,6 +2,11 @@ import { NextResponse } from 'next/server';
 import { getDb } from '../../../../lib/mongodb';
 import { compressDataUrlIfNeeded } from '../../../../lib/serverImageCompress';
 import { publishAdminEvent } from '../../../../lib/adminEvents';
+import {
+  authFailureResponse,
+  readStaffAuthFromBody,
+  requireStaffOrSelfAccess
+} from '../../../../lib/staffApiAuth';
 
 /**
  * Attach payment proof after a fast deposit create (body without base64).
@@ -9,7 +14,8 @@ import { publishAdminEvent } from '../../../../lib/adminEvents';
  */
 export async function PUT(req) {
   try {
-    const { id, screenshot, tagQrScreenshot, userEmail } = await req.json();
+    const body = await req.json();
+    const { id, screenshot, tagQrScreenshot, userEmail } = body;
 
     if (!id || !userEmail) {
       return NextResponse.json({ success: false, message: 'Transaction id and userEmail are required.' }, { status: 400 });
@@ -20,6 +26,9 @@ export async function PUT(req) {
 
     const db = await getDb();
     const email = String(userEmail).toLowerCase().trim();
+    const auth = readStaffAuthFromBody(body);
+    const access = await requireStaffOrSelfAccess(db, auth, email);
+    if (!access.ok) return authFailureResponse(access);
     const tx = await db.collection('transactions').findOne(
       { id: String(id), userEmail: email },
       { projection: { _id: 1, type: 1, distributorId: 1 } }

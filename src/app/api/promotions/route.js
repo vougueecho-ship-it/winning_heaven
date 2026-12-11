@@ -7,6 +7,13 @@ import {
   mergeUserScopeWithDistributor
 } from '../../../lib/promotionScope';
 import { resolvePlayerDistributor } from '../../../lib/resolvePlayerDistributor';
+import {
+  authFailureResponse,
+  mergeStaffAuth,
+  readStaffAuthFromBody,
+  readStaffAuthFromSearchParams,
+  requireStaffPortalOrDistributor
+} from '../../../lib/staffApiAuth';
 
 // GET active promotions for user or all promotions for admin
 export async function GET(req) {
@@ -20,6 +27,10 @@ export async function GET(req) {
     const adminDistributorId = String(searchParams.get('adminDistributorId') || '').trim();
 
     if (!email) {
+      const auth = readStaffAuthFromSearchParams(searchParams);
+      const access = await requireStaffPortalOrDistributor(db, auth, adminDistributorId);
+      if (!access.ok) return authFailureResponse(access);
+
       let adminQuery = {};
       adminQuery = adminDistributorId
         ? distributorPromotionQuery(adminDistributorId)
@@ -100,6 +111,10 @@ export async function POST(req) {
     }
 
     const db = await getDb();
+    const auth = readStaffAuthFromBody(body);
+    const access = await requireStaffPortalOrDistributor(db, auth, adminDistributorId);
+    if (!access.ok) return authFailureResponse(access);
+
     const promotionsCollection = db.collection('promotions');
 
     const promoObject = {
@@ -318,6 +333,10 @@ export async function DELETE(req) {
     }
 
     const db = await getDb();
+    const auth = mergeStaffAuth(searchParams, null);
+    const access = await requireStaffPortalOrDistributor(db, auth, searchParams.get('adminDistributorId') || '');
+    if (!access.ok) return authFailureResponse(access);
+
     const promotionsCollection = db.collection('promotions');
 
     await promotionsCollection.deleteOne({ id });

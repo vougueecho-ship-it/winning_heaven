@@ -6,9 +6,12 @@ import { purgeAccountAccess } from '../../../lib/sessionRevoke';
 import { notifyUserAsync } from '../../../lib/userAlertService';
 import {
   authFailureResponse,
+  mergeStaffAuth,
+  readStaffAuthFromBody,
   readStaffAuthFromSearchParams,
   requireStaffOrSelfAccess,
-  requireStaffPortalAccess
+  requireStaffPortalAccess,
+  requireStaffPortalOrDistributor
 } from '../../../lib/staffApiAuth';
 import { hashPassword } from '../../../lib/passwordAuth';
 
@@ -164,6 +167,13 @@ export async function PUT(req) {
 
     const cleanEmail = email.toLowerCase().trim();
     const db = await getDb();
+    const auth = readStaffAuthFromBody(body);
+    const distScope = String(adminDistributorId || auth.adminDistributorId || '').trim();
+    const access = distScope
+      ? await requireStaffPortalOrDistributor(db, auth, distScope)
+      : await requireStaffPortalAccess(db, auth);
+    if (!access.ok) return authFailureResponse(access);
+
     const usersCollection = db.collection('users');
 
     const currentUser = await usersCollection.findOne({ email: cleanEmail });
@@ -321,6 +331,10 @@ export async function DELETE(req) {
     }
 
     const db = await getDb();
+    const auth = mergeStaffAuth(searchParams, null);
+    const access = await requireStaffPortalAccess(db, auth);
+    if (!access.ok) return authFailureResponse(access);
+
     const usersCollection = db.collection('users');
     const cleanEmail = email.toLowerCase().trim();
 

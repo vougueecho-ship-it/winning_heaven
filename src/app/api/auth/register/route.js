@@ -4,6 +4,11 @@ import { isDeviceBlocked, trackDeviceSession } from '../../../../lib/deviceBlock
 import crypto from 'crypto';
 import { hashPassword } from '../../../../lib/passwordAuth';
 import { enrichSessionPayload } from '../../../../lib/sessionTokens';
+import {
+  authFailureResponse,
+  readStaffAuthFromBody,
+  requireStaffPortalAccess
+} from '../../../../lib/staffApiAuth';
 
 // Generate a short unique alphanumeric referral code
 function generateReferralCode() {
@@ -49,7 +54,8 @@ export async function GET(req) {
 // POST registers a new user
 export async function POST(req) {
   try {
-    const { email, password, name, otp, role, referredBy, distributorId, agentCode, campaign, allowedGameIds, deviceId, deviceFingerprint, hardwareFingerprint, isApp, appType, deviceModel } = await req.json();
+    const body = await req.json();
+    const { email, password, name, otp, role, referredBy, distributorId, agentCode, campaign, allowedGameIds, deviceId, deviceFingerprint, hardwareFingerprint, isApp, appType, deviceModel } = body;
 
     if (!email || !password || !name) {
       return NextResponse.json(
@@ -82,6 +88,12 @@ export async function POST(req) {
     }
 
     const isStaffRole = role && role !== 'user';
+
+    if (isStaffRole) {
+      const auth = readStaffAuthFromBody(body);
+      const access = await requireStaffPortalAccess(db, auth);
+      if (!access.ok) return authFailureResponse(access);
+    }
 
     // Anti-Multi-Account check: Prevent duplicate registrations from the same device
     if (!isStaffRole) {

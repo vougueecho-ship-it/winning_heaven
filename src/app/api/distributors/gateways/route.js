@@ -6,6 +6,13 @@ import {
   isBuiltinAmountTemplate,
   isHttpPayUrl
 } from '../../../../lib/gatewayPayLink';
+import {
+  authFailureResponse,
+  mergeStaffAuth,
+  readStaffAuthFromBody,
+  readStaffAuthFromSearchParams,
+  requireStaffPortalOrDistributor
+} from '../../../../lib/staffApiAuth';
 
 function sanitizeStoredRedirectUrl(redirectUrl) {
   const url = String(redirectUrl || '').trim();
@@ -24,6 +31,10 @@ export async function GET(req) {
     }
 
     const db = await getDb();
+    const auth = readStaffAuthFromSearchParams(searchParams);
+    const access = await requireStaffPortalOrDistributor(db, auth, distributorId);
+    if (!access.ok) return authFailureResponse(access);
+
     const gatewaysCollection = db.collection('gateways');
     const cacheKey = `gateways_dist_${distributorId}`;
     const cached = cache.get(cacheKey);
@@ -44,7 +55,8 @@ export async function GET(req) {
 // POST create distributor gateway
 export async function POST(req) {
   try {
-    const { name, subtitle, tag, phone, theme, qrImage, redirectUrl, isWithdrawActive, requireNameOnTag, requireTag, requirePhoneOnTag, requireEmailOnTag, distributorId } = await req.json();
+    const body = await req.json();
+    const { name, subtitle, tag, phone, theme, qrImage, redirectUrl, isWithdrawActive, requireNameOnTag, requireTag, requirePhoneOnTag, requireEmailOnTag, distributorId } = body;
 
     if (!distributorId) {
       return NextResponse.json({ success: false, message: 'Distributor ID is required.' }, { status: 400 });
@@ -66,6 +78,10 @@ export async function POST(req) {
     }
 
     const db = await getDb();
+    const auth = readStaffAuthFromBody(body);
+    const access = await requireStaffPortalOrDistributor(db, auth, distributorId);
+    if (!access.ok) return authFailureResponse(access);
+
     const gatewaysCollection = db.collection('gateways');
 
     const newGateway = {
@@ -109,13 +125,18 @@ export async function POST(req) {
 // PUT edit distributor gateway
 export async function PUT(req) {
   try {
-    const { id, name, subtitle, tag, phone, theme, qrImage, redirectUrl, isWithdrawActive, requireNameOnTag, requireTag, requirePhoneOnTag, requireEmailOnTag, distributorId } = await req.json();
+    const body = await req.json();
+    const { id, name, subtitle, tag, phone, theme, qrImage, redirectUrl, isWithdrawActive, requireNameOnTag, requireTag, requirePhoneOnTag, requireEmailOnTag, distributorId } = body;
 
     if (!id || !distributorId) {
       return NextResponse.json({ success: false, message: 'Gateway ID and Distributor ID are required.' }, { status: 400 });
     }
 
     const db = await getDb();
+    const auth = readStaffAuthFromBody(body);
+    const access = await requireStaffPortalOrDistributor(db, auth, distributorId);
+    if (!access.ok) return authFailureResponse(access);
+
     const gatewaysCollection = db.collection('gateways');
 
     const updateFields = {
@@ -172,6 +193,10 @@ export async function DELETE(req) {
     }
 
     const db = await getDb();
+    const auth = mergeStaffAuth(searchParams, null);
+    const access = await requireStaffPortalOrDistributor(db, auth, distributorId);
+    if (!access.ok) return authFailureResponse(access);
+
     const gatewaysCollection = db.collection('gateways');
 
     const result = await gatewaysCollection.deleteOne({ id, distributorId });

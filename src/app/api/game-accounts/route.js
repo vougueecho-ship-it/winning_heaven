@@ -4,8 +4,11 @@ import { publishAdminEvent } from '../../../lib/adminEvents';
 import { notifyUserAsync } from '../../../lib/userAlertService';
 import {
   authFailureResponse,
+  mergeStaffAuth,
+  readStaffAuthFromBody,
   readStaffAuthFromSearchParams,
-  requireStaffOrSelfAccess
+  requireStaffOrSelfAccess,
+  requireStaffPortalAccess
 } from '../../../lib/staffApiAuth';
 
 async function markMatchingRequestsReady(db, cleanEmail, cleanTitle, username, password, processedBy) {
@@ -57,13 +60,17 @@ export async function GET(req) {
 // POST new game credentials (inserted by admin on approval)
 export async function POST(req) {
   try {
-    const { gameTitle, userEmail, username, password } = await req.json();
+    const body = await req.json();
+    const { gameTitle, userEmail, username, password } = body;
 
     if (!gameTitle || !userEmail || !username || !password) {
       return NextResponse.json({ success: false, message: 'Missing credentials information.' }, { status: 400 });
     }
 
     const db = await getDb();
+    const auth = readStaffAuthFromBody(body);
+    const access = await requireStaffPortalAccess(db, auth);
+    if (!access.ok) return authFailureResponse(access);
     const gameAccountsCollection = db.collection('gameAccounts');
 
     const cleanEmail = userEmail.toLowerCase().trim();
@@ -136,13 +143,17 @@ export async function POST(req) {
 // PUT update or create game credentials manually (Admin adjustment)
 export async function PUT(req) {
   try {
-    const { gameTitle, userEmail, username, password, markRequestReady, processedBy } = await req.json();
+    const body = await req.json();
+    const { gameTitle, userEmail, username, password, markRequestReady, processedBy } = body;
 
     if (!gameTitle || !userEmail || !username || !password) {
       return NextResponse.json({ success: false, message: 'Missing credentials parameters.' }, { status: 400 });
     }
 
     const db = await getDb();
+    const auth = readStaffAuthFromBody(body);
+    const access = await requireStaffPortalAccess(db, auth);
+    if (!access.ok) return authFailureResponse(access);
     const gameAccountsCollection = db.collection('gameAccounts');
 
     const cleanEmail = userEmail.toLowerCase().trim();
@@ -237,12 +248,13 @@ export async function DELETE(req) {
     const { searchParams } = new URL(req.url);
     let userEmail = searchParams.get('userEmail');
     let gameTitle = searchParams.get('gameTitle');
+    let deleteBody = null;
 
     if (!userEmail || !gameTitle) {
       try {
-        const body = await req.json();
-        userEmail = body.userEmail;
-        gameTitle = body.gameTitle;
+        deleteBody = await req.json();
+        userEmail = deleteBody.userEmail;
+        gameTitle = deleteBody.gameTitle;
       } catch (e) {}
     }
 
@@ -251,6 +263,10 @@ export async function DELETE(req) {
     }
 
     const db = await getDb();
+    const auth = mergeStaffAuth(searchParams, deleteBody);
+    const access = await requireStaffPortalAccess(db, auth);
+    if (!access.ok) return authFailureResponse(access);
+
     const gameAccountsCollection = db.collection('gameAccounts');
 
     const result = await gameAccountsCollection.deleteMany({

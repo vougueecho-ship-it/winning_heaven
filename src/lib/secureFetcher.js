@@ -21,3 +21,17 @@ export function withSessionAuthBody(body = {}) {
       body.adminDistributorId || session.distributorId || session.id || ''
   };
 }
+
+/** JSON API call with signed staff/session fields on URL (GET/DELETE) or body (POST/PUT/PATCH). */
+export async function staffApiJson(method, url, body) {
+  const upper = String(method || 'GET').toUpperCase();
+  const needsBodyAuth = ['POST', 'PUT', 'PATCH'].includes(upper) && body !== undefined;
+  const targetUrl = needsBodyAuth ? url : appendSessionAuthToUrl(url);
+  const init = { method: upper, cache: 'no-store' };
+  if (needsBodyAuth) {
+    init.headers = { 'Content-Type': 'application/json' };
+    init.body = JSON.stringify(withSessionAuthBody(body));
+  }
+  const res = await fetch(targetUrl, init);
+  return res.json();
+}
