@@ -101,70 +101,88 @@ function getClientPromise() {
   return global._mongoClientPromise;
 }
 
+async function safeCreateIndex(collection, keys, options) {
+  try {
+    await collection.createIndex(keys, options);
+  } catch (err) {
+    if (err?.code === 85 || err?.codeName === 'IndexOptionsConflict') {
+      console.warn(
+        `[mongo] IndexOptionsConflict on ${collection.collectionName}, keeping existing index:`,
+        JSON.stringify(keys)
+      );
+      return;
+    }
+    throw err;
+  }
+}
+
 // Seed empty collections once; ensure indexes at most once per process (cold starts stay fast).
 async function ensureIndexes(db) {
-  await db.collection('users').createIndex({ email: 1 }, { unique: true });
-  await db.collection('users').createIndex({ referredBy: 1 });
-  await db.collection('users').createIndex({ referralCode: 1 });
-  await db.collection('users').createIndex({ distributorId: 1, role: 1 });
-  await db.collection('users').createIndex({ agentCode: 1, role: 1 });
+  const idx = (name, keys, options) => safeCreateIndex(db.collection(name), keys, options);
 
-  await db.collection('transactions').createIndex({ id: 1 }, { unique: true });
-  await db.collection('transactions').createIndex({ userEmail: 1 });
-  await db.collection('transactions').createIndex({ status: 1 });
-  await db.collection('transactions').createIndex({ type: 1 });
-  await db.collection('transactions').createIndex({ userEmail: 1, type: 1, status: 1 });
-  await db.collection('transactions').createIndex({ distributorId: 1, status: 1, type: 1 });
-  await db.collection('transactions').createIndex({ status: 1, type: 1, date: -1 });
-  await db.collection('transactions').createIndex({ date: -1 });
-  await db.collection('transactions').createIndex({ status: 1, type: 1, gateway: 1 });
+  await idx('users', { email: 1 }, { unique: true });
+  await idx('users', { referredBy: 1 });
+  await idx('users', { referralCode: 1 });
+  await idx('users', { distributorId: 1, role: 1 });
+  await idx('users', { agentCode: 1, role: 1 });
 
-  await db.collection('distributors').createIndex({ id: 1 }, { unique: true });
-  await db.collection('distributors').createIndex({ type: 1 });
-  await db.collection('distributors').createIndex({ email: 1 });
+  await idx('transactions', { id: 1 }, { unique: true });
+  await idx('transactions', { userEmail: 1 });
+  await idx('transactions', { status: 1 });
+  await idx('transactions', { type: 1 });
+  await idx('transactions', { userEmail: 1, type: 1, status: 1 });
+  await idx('transactions', { distributorId: 1, status: 1, type: 1 });
+  await idx('transactions', { status: 1, type: 1, date: -1 });
+  await idx('transactions', { date: -1 });
+  await idx('transactions', { status: 1, type: 1, gateway: 1 });
 
-  await db.collection('agents').createIndex({ agentCode: 1 });
-  await db.collection('agents').createIndex({ parentAgentCode: 1 });
-  await db.collection('agents').createIndex({ email: 1 });
+  await idx('distributors', { id: 1 }, { unique: true });
+  await idx('distributors', { type: 1 });
+  await idx('distributors', { email: 1 });
 
-  await db.collection('accountRequests').createIndex({ distributorId: 1, status: 1 });
-  await db.collection('accountRequests').createIndex({ id: 1 }, { unique: true });
-  await db.collection('accountRequests').createIndex({ userEmail: 1 });
-  await db.collection('accountRequests').createIndex({ status: 1 });
-  await db.collection('accountRequests').createIndex({ status: 1, createdAt: -1 });
-  await db.collection('accountRequests').createIndex({ status: 1, distributorType: 1, createdAt: -1 });
+  await idx('agents', { agentCode: 1 });
+  await idx('agents', { parentAgentCode: 1 });
+  await idx('agents', { email: 1 });
 
-  await db.collection('coinsNotifications').createIndex({ distributorId: 1, status: 1 });
-  await db.collection('coinsNotifications').createIndex({ id: 1 }, { unique: true });
-  await db.collection('coinsNotifications').createIndex(
+  await idx('accountRequests', { distributorId: 1, status: 1 });
+  await idx('accountRequests', { id: 1 }, { unique: true });
+  await idx('accountRequests', { userEmail: 1 });
+  await idx('accountRequests', { status: 1 });
+  await idx('accountRequests', { status: 1, createdAt: -1 });
+  await idx('accountRequests', { status: 1, distributorType: 1, createdAt: -1 });
+
+  await idx('coinsNotifications', { distributorId: 1, status: 1 });
+  await idx('coinsNotifications', { id: 1 }, { unique: true });
+  await idx(
+    'coinsNotifications',
     { transactionId: 1 },
     {
       unique: true,
       partialFilterExpression: { transactionId: { $type: 'string' } }
     }
   );
-  await db.collection('coinsNotifications').createIndex({ userEmail: 1 });
-  await db.collection('coinsNotifications').createIndex({ status: 1 });
-  await db.collection('coinsNotifications').createIndex({ timestamp: -1 });
-  await db.collection('coinsNotifications').createIndex({ status: 1, timestamp: -1 });
+  await idx('coinsNotifications', { userEmail: 1 });
+  await idx('coinsNotifications', { status: 1 });
+  await idx('coinsNotifications', { timestamp: -1 });
+  await idx('coinsNotifications', { status: 1, timestamp: -1 });
 
-  await db.collection('campaignRequests').createIndex({ status: 1, createdAt: -1 });
+  await idx('campaignRequests', { status: 1, createdAt: -1 });
 
-  await db.collection('supportMessages').createIndex({ distributorId: 1, read: 1, senderType: 1 });
-  await db.collection('supportMessages').createIndex({ userEmail: 1, timestamp: -1 });
-  await db.collection('supportMessages').createIndex({ timestamp: 1 });
-  await db.collection('supportMessages').createIndex({ senderType: 1, read: 1, distributorType: 1 });
+  await idx('supportMessages', { distributorId: 1, read: 1, senderType: 1 });
+  await idx('supportMessages', { userEmail: 1, timestamp: -1 });
+  await idx('supportMessages', { timestamp: 1 });
+  await idx('supportMessages', { senderType: 1, read: 1, distributorType: 1 });
 
-  await db.collection('gameAccounts').createIndex({ userEmail: 1 });
-  await db.collection('gameAccounts').createIndex({ gameTitle: 1 });
-  await db.collection('gameAccounts').createIndex({ userEmail: 1, gameTitle: 1 });
+  await idx('gameAccounts', { userEmail: 1 });
+  await idx('gameAccounts', { gameTitle: 1 });
+  await idx('gameAccounts', { userEmail: 1, gameTitle: 1 });
 
-  await db.collection('pushSubscriptions').createIndex({ endpoint: 1 }, { unique: true });
-  await db.collection('pushSubscriptions').createIndex({ userEmail: 1 });
-  await db.collection('pushSubscriptions').createIndex({ audience: 1, distributorId: 1 });
+  await idx('pushSubscriptions', { endpoint: 1 }, { unique: true });
+  await idx('pushSubscriptions', { userEmail: 1 });
+  await idx('pushSubscriptions', { audience: 1, distributorId: 1 });
 
-  await db.collection('games').createIndex({ id: 1 }, { unique: true });
-  await db.collection('gateways').createIndex({ id: 1 }, { unique: true });
+  await idx('games', { id: 1 }, { unique: true });
+  await idx('gateways', { id: 1 }, { unique: true });
 }
 
 async function seedRealMongo(db) {
