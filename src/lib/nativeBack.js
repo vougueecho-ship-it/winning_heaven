@@ -1,3 +1,5 @@
+import { getAdminPortalBasePath } from './adminPortalPath';
+
 /**
  * Stack of optional back handlers (support chat, sidebar, etc.).
  * First handler that returns true consumes the Android/system back press.
@@ -98,9 +100,14 @@ export function tryStepUpNestedRoute() {
     parent = '/lobby';
   } else if (path === '/register' || path === '/forgot') {
     parent = '/login';
-  } else if (/^\/admin\/.+/.test(path) && path !== '/admin/dashboard') {
-    parent = '/admin/dashboard';
-  } else if (/^\/distributor\/.+/.test(path) && path !== '/distributor/overview') {
+  } else {
+    const base = getAdminPortalBasePath();
+    const nestedRe = new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/.+`);
+    if (nestedRe.test(path) && path !== `${base}/dashboard`) {
+      parent = `${base}/dashboard`;
+    }
+  }
+  if (!parent && /^\/distributor\/.+/.test(path) && path !== '/distributor/overview') {
     parent = '/distributor/overview';
   }
 

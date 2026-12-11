@@ -7,6 +7,7 @@ import { notifyUserAsync } from '../../../lib/userAlertService';
 import { publishAdminEvent } from '../../../lib/adminEvents';
 import { getTypeBDistributorIds, typeBExclusionFilter } from '../../../lib/typeBDistributors';
 import { healOrphanedDistributorPlayer } from '../../../lib/orphanDistributorPlayer';
+import { toPublicAdminPortalPath } from '../../../lib/adminPortalPath';
 import { isDeviceBlocked } from '../../../lib/deviceBlock';
 import { excludeAwaitingCoinsApprovalFilter } from '../../../lib/credentialsAccountRequest';
 import {
@@ -741,9 +742,9 @@ export async function POST(req) {
     notifyStaffAndDistributorAsync(db, {
       title: 'New Account Request',
       body: `${cleanEmail} · ${cleanTitle}`,
-      adminUrl: '/admin/requests',
+      adminUrl: toPublicAdminPortalPath('/admin/requests'),
       distributorUrl: '/distributor/requests',
-      url: '/admin/requests',
+      url: toPublicAdminPortalPath('/admin/requests'),
       tag: `acct-${newRequest.id}`,
       gameTitle: cleanTitle,
       alertKind: 'coins'

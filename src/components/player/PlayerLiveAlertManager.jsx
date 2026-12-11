@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { playNotificationSound, initAudioUnlock } from '../../lib/notificationSound';
 import { subscribeToPromoPush } from '../../lib/pushClient';
+import { isPublicAdminPath, getAdminPortalBasePath } from '../../lib/adminPortalPath';
 
 export default function PlayerLiveAlertManager() {
   const pathname = usePathname();
@@ -21,7 +22,8 @@ export default function PlayerLiveAlertManager() {
   // Strictly hide on all Admin & Staff panel views
   const isAdminOrStaffRoute = Boolean(
     pathname && (
-      pathname.startsWith('/admin') ||
+      isPublicAdminPath(pathname) ||
+      pathname.startsWith(getAdminPortalBasePath()) ||
       pathname.startsWith('/boss') ||
       pathname.startsWith('/finance') ||
       pathname.startsWith('/operations') ||

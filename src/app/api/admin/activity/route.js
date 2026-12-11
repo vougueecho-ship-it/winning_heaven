@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { toPublicAdminPortalPath } from '../../../../lib/adminPortalPath';
 import { getDb } from '../../../../lib/mongodb';
 import { typeBExclusionFilter } from '../../../../lib/typeBDistributors';
 import { cache } from '../../../../lib/cache';
@@ -167,7 +168,7 @@ export async function GET(req) {
         notifyStaffAsync(db, {
           title: 'Requests waiting 5+ minutes',
           body: `${pendingCount} pending task(s) need a response. Open Winning Heaven Portal.`,
-          url: '/admin/requests',
+          url: toPublicAdminPortalPath('/admin/requests'),
           tag: 'staff-unresponded-5m',
           alertKind: 'general'
         });

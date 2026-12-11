@@ -3,6 +3,7 @@ import { createPrivateKey } from 'crypto';
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getMessaging } from 'firebase-admin/messaging';
 import { isEnvSuperAdminEmail } from './adminEnv';
+import { getAdminPortalBasePath, toPublicAdminPortalPath } from './adminPortalPath';
 
 const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:support@winningheaven.com';
 
@@ -335,7 +336,7 @@ async function filterStaffSubscriptionsForAlert(db, subscriptions, { gameTitle, 
  */
 export async function sendStaffPush(
   db,
-  { title, body, url = '/admin', tag = 'staff-alert', gameTitle = '', alertKind = '' } = {}
+  { title, body, url, tag = 'staff-alert', gameTitle = '', alertKind = '' } = {}
 ) {
   try {
     const allSubscriptions = await db.collection('pushSubscriptions')
@@ -362,7 +363,7 @@ export async function sendStaffPush(
       .replace(/\/$/, '');
     const safeTitle = String(title || 'Winning Heaven Portal').slice(0, 80);
     const safeBody = String(body || 'New request waiting in the portal.').slice(0, 180);
-    const safeUrl = String(url || '/admin');
+    const safeUrl = toPublicAdminPortalPath(url || getAdminPortalBasePath());
     const payload = JSON.stringify({
       title: safeTitle,
       body: safeBody,
@@ -734,7 +735,9 @@ export function notifyStaffAndDistributorAsync(db, alert, distributorId) {
 
       notifyStaffAsync(db, {
         ...alert,
-        url: alert?.adminUrl || alert?.url || '/admin'
+        url: toPublicAdminPortalPath(
+          alert?.adminUrl || alert?.url || getAdminPortalBasePath()
+        )
       });
     })
     .catch((err) => console.error('notifyStaffAndDistributorAsync failed:', err));

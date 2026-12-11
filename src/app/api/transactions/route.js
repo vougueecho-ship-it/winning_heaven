@@ -7,6 +7,7 @@ import { typeBExclusionFilter } from '../../../lib/typeBDistributors';
 import { notifyStaffAndDistributorAsync } from '../../../lib/pushNotifications';
 import { notifyUserAsync } from '../../../lib/userAlertService';
 import { publishAdminEvent } from '../../../lib/adminEvents';
+import { toPublicAdminPortalPath } from '../../../lib/adminPortalPath';
 import { accountLookupKey, buildGameUsernameMap } from '../../../lib/resolveGameUsername';
 import { compressDataUrlIfNeeded } from '../../../lib/serverImageCompress';
 import { applyStaffGameFilter } from '../../../lib/staffGameAccess';
@@ -460,9 +461,9 @@ export async function POST(req) {
       notifyStaffAndDistributorAsync(db, {
         title: 'Remainder Payout Request',
         body: `${txObject.userEmail} · $${parseFloat(txObject.amount || 0).toFixed(2)}`,
-        adminUrl: '/admin/ledger',
+        adminUrl: toPublicAdminPortalPath('/admin/ledger'),
         distributorUrl: '/distributor/ledger',
-        url: '/admin/ledger',
+        url: toPublicAdminPortalPath('/admin/ledger'),
         tag: `tx-${txObject.id}`,
         gameTitle: txObject.gameTitle || parentTx?.gameTitle || '',
         alertKind: 'game'
@@ -648,9 +649,9 @@ export async function POST(req) {
       notifyStaffAndDistributorAsync(db, {
         title: 'Deposit from Cashout',
         body: `${txObject.userEmail} · $${askAmount.toFixed(2)} · ${txObject.gameTitle}`,
-        adminUrl: '/admin/ledger',
+        adminUrl: toPublicAdminPortalPath('/admin/ledger'),
         distributorUrl: '/distributor/ledger',
-        url: '/admin/ledger',
+        url: toPublicAdminPortalPath('/admin/ledger'),
         tag: `tx-${txObject.id}`,
         gameTitle: txObject.gameTitle,
         alertKind: 'game'
@@ -1086,9 +1087,9 @@ export async function POST(req) {
     notifyStaffAndDistributorAsync(db, {
       title: `New ${alertType}`,
       body: `${txObject.userEmail || 'Player'} · $${parseFloat(txObject.amount || 0).toFixed(2)}${txObject.gameTitle ? ` · ${txObject.gameTitle}` : ''}`,
-      adminUrl: targetAdminUrl,
+      adminUrl: toPublicAdminPortalPath(targetAdminUrl),
       distributorUrl: targetDistributorUrl,
-      url: targetAdminUrl,
+      url: toPublicAdminPortalPath(targetAdminUrl),
       tag: `tx-${txObject.id}`,
       gameTitle: txObject.gameTitle || '',
       alertKind: 'game'
@@ -1526,9 +1527,9 @@ export async function PUT(req) {
           notifyStaffAndDistributorAsync(db, {
             title: 'Coins allotment ready',
             body: `${userEmail} · ${coinsLabel}${originalTx.gameTitle ? ` · ${originalTx.gameTitle}` : ''}`,
-            adminUrl: '/admin/coins',
+            adminUrl: toPublicAdminPortalPath('/admin/coins'),
             distributorUrl: '/distributor/operations',
-            url: '/admin/coins',
+            url: toPublicAdminPortalPath('/admin/coins'),
             tag: `coins-${originalTx.id}`,
             gameTitle: originalTx.gameTitle || '',
             alertKind: 'coins'

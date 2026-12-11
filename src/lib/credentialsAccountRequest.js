@@ -1,6 +1,7 @@
 import { cache } from './cache';
 import { publishAdminEvent } from './adminEvents';
 import { notifyStaffAndDistributorAsync } from './pushNotifications';
+import { toPublicAdminPortalPath } from './adminPortalPath';
 
 export function gameTitleRegex(cleanTitle) {
   const t = String(cleanTitle || '').trim();
@@ -178,9 +179,9 @@ export async function activateCredentialsAccountRequest(db, opts = {}) {
     {
       title: 'Set game credentials',
       body: `${cleanEmail} · ${cleanTitle} — coins approved; add username & password in Requests`,
-      adminUrl: '/admin/requests',
+      adminUrl: toPublicAdminPortalPath('/admin/requests'),
       distributorUrl: '/distributor/requests',
-      url: '/admin/requests',
+      url: toPublicAdminPortalPath('/admin/requests'),
       tag: `creds-${req?.id || transactionId}`,
       gameTitle: cleanTitle,
       alertKind: 'game'

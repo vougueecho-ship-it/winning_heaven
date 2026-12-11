@@ -20,6 +20,7 @@ import { safeFetchJson, cleanErrorMessage } from '../lib/safeFetch';
 import { initAudioUnlock, playNotificationSound } from '../lib/notificationSound';
 import { initPushAudioListener } from '../lib/pushClient';
 import { withSessionAuthBody } from '../lib/secureFetcher';
+import { getAdminPortalBasePath } from '../lib/adminPortalPath';
 
 const fetcher = async (...args) => {
   try {
@@ -386,7 +387,7 @@ export default function Home({ initialAuthTab = '', initialTab = 'main' }) {
 
     const path = typeof window !== 'undefined' ? window.location.pathname : '/';
     if (session?.role === 'admin') {
-      window.location.href = '/admin';
+      window.location.href = getAdminPortalBasePath();
       return;
     }
     if (session && (path === '/' || path === '/login' || path === '/register' || path === '/signup' || path === '/forgot')) {
@@ -502,7 +503,7 @@ export default function Home({ initialAuthTab = '', initialTab = 'main' }) {
       localStorage.setItem('winning_heaven_admin_session', JSON.stringify(user));
       localStorage.setItem('winning_heaven_session', JSON.stringify(user));
       setTimeout(() => {
-        window.location.href = '/admin';
+        window.location.href = getAdminPortalBasePath();
       }, 1000);
       return;
     }

@@ -15,6 +15,7 @@ import {
 } from '../../lib/adminEnvPublic';
 import { clearAllStaffSessions, validateStaffEpochForEmail } from '../../lib/staffSessionClient';
 import { secureJsonFetcher, staffApiJson } from '../../lib/secureFetcher';
+import { getAdminPortalBasePath } from '../../lib/adminPortalPath';
 
 function envLegacyAdminUser() {
   const email = getPublicAdminEmail();
@@ -58,7 +59,7 @@ export default function AdminPage({ portalName, forcedRole }) {
     : forcedRole === 'coins_admin' ? '/coins-staff'
     : forcedRole === 'support_admin' ? '/support-staff'
     : forcedRole === 'admin' && portalName?.includes('Boss') ? '/boss'
-    : '/admin';
+    : getAdminPortalBasePath();
   useSessionGuard(authenticated ? adminUser?.email : null, {
     redirectTo: staffLoginPath,
     intervalMs: 1200
@@ -978,6 +979,7 @@ export default function AdminPage({ portalName, forcedRole }) {
       ) : (
         /* B) EXPANDED ADMINISTRATIVE WORKSPACE */
         <AdminDashboard
+          portalBasePath={getAdminPortalBasePath()}
           adminUser={adminUser}
           completedActionIds={completedActionIds}
           onLogout={handleAdminLogout}

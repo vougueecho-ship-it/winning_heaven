@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { toPublicAdminPortalPath } from '../../../../lib/adminPortalPath';
 import { getDb } from '../../../../lib/mongodb';
 import { cache } from '../../../../lib/cache';
 import { publishAdminEvent } from '../../../../lib/adminEvents';
@@ -141,9 +142,9 @@ export async function POST(req) {
       {
         title: 'Payment Details Requested',
         body: `${resolvedName}: needs active ${methodName} (link / QR / tag)`,
-        adminUrl: '/admin/support',
+        adminUrl: toPublicAdminPortalPath('/admin/support'),
         distributorUrl: '/distributor/support',
-        url: '/admin/support',
+        url: toPublicAdminPortalPath('/admin/support'),
         tag: `pay-req-${newMsg.id}`,
         alertKind: 'support'
       },

@@ -1,14 +1,12 @@
+import { getAdminPortalBasePath, shouldBlockLegacyAdminUrl } from '../lib/adminPortalPath';
+
 export default function robots() {
   const baseUrl = 'https://winningheaven.com';
+  const secretAdmin = getAdminPortalBasePath();
 
-  return {
-    rules: [
-      {
-        userAgent: '*',
-        allow: '/',
-        disallow: [
-          '/admin',
-          '/admin/',
+  const disallow = [
+          secretAdmin,
+          `${secretAdmin}/`,
           '/blog-admin',
           '/blog-admin/',
           '/boss',
@@ -26,7 +24,18 @@ export default function robots() {
           '/api/',
           '/auth',
           '/auth/'
-        ]
+  ];
+
+  if (shouldBlockLegacyAdminUrl()) {
+    disallow.push('/admin', '/admin/');
+  }
+
+  return {
+    rules: [
+      {
+        userAgent: '*',
+        allow: '/',
+        disallow
       }
     ],
     sitemap: `${baseUrl}/sitemap.xml`

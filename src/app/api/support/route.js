@@ -4,6 +4,7 @@ import { cache } from '../../../lib/cache';
 import { notifyStaffAndDistributorAsync } from '../../../lib/pushNotifications';
 import { notifyUserAsync } from '../../../lib/userAlertService';
 import { publishAdminEvent } from '../../../lib/adminEvents';
+import { toPublicAdminPortalPath } from '../../../lib/adminPortalPath';
 import { hqSupportListMatch, resolveSupportDistributor } from '../../../lib/supportDistributor';
 import { emailsBelongingToDistributors } from '../../../lib/resolvePlayerDistributor';
 import { isDeviceBlocked, trackDeviceSession } from '../../../lib/deviceBlock';
@@ -604,9 +605,9 @@ export async function POST(req) {
       notifyStaffAndDistributorAsync(db, {
         title: 'New Support Message',
         body: `${userName || userEmail}: ${(message || 'Attachment').slice(0, 100)}`,
-        adminUrl: '/admin/support',
+        adminUrl: toPublicAdminPortalPath('/admin/support'),
         distributorUrl: '/distributor/support',
-        url: '/admin/support',
+        url: toPublicAdminPortalPath('/admin/support'),
         tag: `support-${newMsg.id}`,
         alertKind: 'support'
       }, distId);

@@ -5,6 +5,7 @@ import { applyStaffGameFilter, staffCanAccessGame } from '../../../lib/staffGame
 import { accountLookupKey, buildGameUsernameMap } from '../../../lib/resolveGameUsername';
 import { typeBExclusionFilter } from '../../../lib/typeBDistributors';
 import { publishAdminEvent } from '../../../lib/adminEvents';
+import { toPublicAdminPortalPath } from '../../../lib/adminPortalPath';
 import { notifyStaffAndDistributorAsync } from '../../../lib/pushNotifications';
 import { notifyUserAsync } from '../../../lib/userAlertService';
 import {
@@ -482,9 +483,9 @@ export async function PUT(req) {
             notifyStaffAndDistributorAsync(db, {
               title: 'Withdrawal Payout Ready',
               body: `${parentTx.userEmail} · $${parseFloat(parentTx.amount || 0).toFixed(2)}${parentTx.gameTitle ? ` · ${parentTx.gameTitle}` : ''}`,
-              adminUrl: '/admin/ledger',
+              adminUrl: toPublicAdminPortalPath('/admin/ledger'),
               distributorUrl: '/distributor/ledger',
-              url: '/admin/ledger',
+              url: toPublicAdminPortalPath('/admin/ledger'),
               tag: `payout-${parentTx.id}`,
               gameTitle: parentTx.gameTitle || '',
               alertKind: 'game'

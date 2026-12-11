@@ -1,3 +1,5 @@
+import { getAdminPortalSlug } from './src/lib/adminPortalPath.js';
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   compress: true,
@@ -50,22 +52,38 @@ const nextConfig = {
     ];
   },
   async rewrites() {
-    return [
+    const slug = getAdminPortalSlug();
+    const rules = [
       // Legacy landing path only — all other routes use real App Router pages
       {
         source: '/agent-player-login',
         destination: '/',
       },
     ];
+    if (slug !== 'admin') {
+      rules.unshift(
+        { source: `/${slug}/:path*`, destination: '/admin/:path*' },
+        { source: `/${slug}`, destination: '/admin' }
+      );
+    }
+    return rules;
   },
   async redirects() {
-    return [
+    const slug = getAdminPortalSlug();
+    const rules = [
       {
         source: '/auth/google',
         destination: '/login',
         permanent: false,
       },
     ];
+    if (slug !== 'admin') {
+      rules.unshift(
+        { source: '/admin/:path*', destination: '/', permanent: false },
+        { source: '/admin', destination: '/', permanent: false }
+      );
+    }
+    return rules;
   }
 };
 

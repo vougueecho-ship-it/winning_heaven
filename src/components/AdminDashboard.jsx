@@ -4,6 +4,7 @@ import React, { useState, useEffect, Suspense } from 'react';
 import useSWR, { mutate } from 'swr';
 import { motion, AnimatePresence } from 'framer-motion';
 import usePollingSWR from '../hooks/usePollingSWR';
+import { isPublicAdminPath } from '../lib/adminPortalPath';
 import useAdminEvents from '../hooks/useAdminEvents';
 import PullToRefresh from './PullToRefresh';
 import { POLL } from '../lib/pollingConfig';
@@ -173,8 +174,10 @@ export default function AdminDashboard({
       const isNative =
         /WinningHeavenNative|WinningHeavenPortalNative/i.test(navigator.userAgent || '') ||
         window.Capacitor?.isNativePlatform?.() === true ||
-        // Portal APK always opens /admin — treat Capacitor WebView on admin as native shell
-        (window.Capacitor != null && (window.location.pathname.startsWith('/admin') || window.location.pathname.startsWith('/distributor'))) ||
+        // Portal APK opens the secret HQ path — treat Capacitor on that shell as native
+        (window.Capacitor != null &&
+          (isPublicAdminPath(window.location.pathname) ||
+            window.location.pathname.startsWith('/distributor'))) ||
         /WinningHeavenDistributorNative/i.test(navigator.userAgent || '');
 
       if (isNative) {

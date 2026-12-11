@@ -1,3 +1,5 @@
+import { getAdminPortalBasePath, toPublicAdminPortalPath } from './adminPortalPath';
+
 function urlBase64ToUint8Array(value) {
   const padding = '='.repeat((4 - (value.length % 4)) % 4);
   const base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -221,7 +223,7 @@ async function subscribeToNativePush(userEmail, { audience = 'player', distribut
         resolvedAudience === 'distributor' || isDist
           ? '/distributor'
           : resolvedAudience === 'staff' || isPort
-            ? '/admin'
+            ? getAdminPortalBasePath()
             : '/lobby';
       let targetUrl =
         notification?.data?.url ||
@@ -230,10 +232,13 @@ async function subscribeToNativePush(userEmail, { audience = 'player', distribut
         fallback;
 
       if (/\/ledger|\/payout|\/deposit|\/withdraw/i.test(targetUrl)) {
-        targetUrl = (resolvedAudience === 'distributor' || isDist) ? '/distributor/ledger' : '/admin/ledger';
+        targetUrl =
+          resolvedAudience === 'distributor' || isDist
+            ? '/distributor/ledger'
+            : `${getAdminPortalBasePath()}/ledger`;
       }
 
-      window.location.assign(targetUrl);
+      window.location.assign(toPublicAdminPortalPath(targetUrl));
     }).catch(() => {});
   }
 

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { toPublicAdminPortalPath } from '../../../lib/adminPortalPath';
 import { getDb } from '../../../lib/mongodb';
 import { cache } from '../../../lib/cache';
 import { notifyStaffAsync } from '../../../lib/pushNotifications';
@@ -143,7 +144,7 @@ export async function POST(req) {
     notifyStaffAsync(db, {
       title: 'New Campaign Request',
       body: `${cleanEmail} · $${budgetVal.toFixed(2)} · ${campaignName.trim()}`,
-      url: '/admin/campaign_requests',
+      url: toPublicAdminPortalPath('/admin/campaign_requests'),
       tag: `campaign-${newRequest.id}`,
       alertKind: 'campaign'
     });

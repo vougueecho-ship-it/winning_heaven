@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import PlayerSupportModal from './PlayerSupportModal';
+import { getAdminPortalBasePath, isPublicAdminPath } from '../../lib/adminPortalPath';
 
 export default function FloatingChatButton({ onOpenSupport, currentUser = null }) {
   const pathname = usePathname();
@@ -10,10 +11,12 @@ export default function FloatingChatButton({ onOpenSupport, currentUser = null }
   const [sessionUser, setSessionUser] = useState(currentUser);
   const [unread, setUnread] = useState(false);
 
+  const adminPathPrefix = getAdminPortalBasePath();
+
   const [isClientAdmin, setIsClientAdmin] = useState(() => {
     if (typeof window !== 'undefined') {
       const p = window.location.pathname || '';
-      return p.includes('/admin') || p.includes('/boss') || p.includes('/finance') || p.includes('/operations') || p.includes('/support-staff') || p.includes('/coins-staff') || p.includes('/distributor') || p.includes('/affiliate') || p.includes('/blog-admin');
+      return isPublicAdminPath(p) || p.includes('/boss') || p.includes('/finance') || p.includes('/operations') || p.includes('/support-staff') || p.includes('/coins-staff') || p.includes('/distributor') || p.includes('/affiliate') || p.includes('/blog-admin');
     }
     return false;
   });
@@ -21,7 +24,7 @@ export default function FloatingChatButton({ onOpenSupport, currentUser = null }
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const p = window.location.pathname || '';
-      if (p.includes('/admin') || p.includes('/boss') || p.includes('/finance') || p.includes('/operations') || p.includes('/support-staff') || p.includes('/coins-staff') || p.includes('/distributor') || p.includes('/affiliate') || p.includes('/blog-admin')) {
+      if (isPublicAdminPath(p) || p.includes('/boss') || p.includes('/finance') || p.includes('/operations') || p.includes('/support-staff') || p.includes('/coins-staff') || p.includes('/distributor') || p.includes('/affiliate') || p.includes('/blog-admin')) {
         setIsClientAdmin(true);
       }
     }
@@ -31,7 +34,8 @@ export default function FloatingChatButton({ onOpenSupport, currentUser = null }
   const isAdminOrStaffRoute = Boolean(
     isClientAdmin ||
     (pathname && (
-      pathname.startsWith('/admin') ||
+      isPublicAdminPath(pathname) ||
+      pathname.startsWith(adminPathPrefix) ||
       pathname.startsWith('/boss') ||
       pathname.startsWith('/finance') ||
       pathname.startsWith('/operations') ||

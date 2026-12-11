@@ -1,4 +1,14 @@
 import type { CapacitorConfig } from '@capacitor/cli';
+import { DEFAULT_ADMIN_PORTAL_SLUG } from './src/lib/adminPortalPath.js';
+
+const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://winningheaven.com').replace(
+  /\/$/,
+  ''
+);
+const adminPortalSlug =
+  process.env.NEXT_PUBLIC_ADMIN_PORTAL_PATH ||
+  process.env.ADMIN_PORTAL_PATH ||
+  DEFAULT_ADMIN_PORTAL_SLUG;
 
 /**
  * Staff-only native app ("Winning Heaven Portal").
@@ -15,8 +25,8 @@ const config: CapacitorConfig = {
     path: 'android-portal'
   },
   server: {
-    // Staff login lives on /admin (same form for super admin + staff roles).
-    url: 'https://winningheaven.com/admin',
+    // Staff HQ entry — must match ADMIN_PORTAL_PATH / NEXT_PUBLIC_ADMIN_PORTAL_PATH on the server.
+    url: `${siteUrl}/${adminPortalSlug}`,
     cleartext: false,
     androidScheme: 'https',
     allowNavigation: ['winningheaven.com', '*.winningheaven.com'],
