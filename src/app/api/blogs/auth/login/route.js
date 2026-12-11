@@ -1,19 +1,28 @@
 import { NextResponse } from 'next/server';
+import {
+  envAdminLoginConfigured,
+  getAdminEmail,
+  getAdminPassword,
+  getBlogAdminEmail,
+  getBlogAdminPassword
+} from '../../../../../lib/adminEnv';
 
 export async function POST(request) {
   try {
     const { email, password } = await request.json();
 
-    const BLOG_ADMIN_EMAIL = process.env.BLOG_ADMIN_EMAIL || 'blogadmin@winningheaven.com';
-    const BLOG_ADMIN_PASSWORD = process.env.BLOG_ADMIN_PASSWORD || 'blog123';
-    const MASTER_ADMIN_EMAIL = process.env.NEXT_PUBLIC_ADMIN_EMAIL || 'admin@winningheaven.com';
-    const MASTER_ADMIN_PASSWORD = process.env.NEXT_PUBLIC_ADMIN_PASSWORD || 'admin123';
-
     const cleanEmail = String(email || '').toLowerCase().trim();
     const cleanPass = String(password || '').trim();
 
-    const isBlogAdmin = cleanEmail === BLOG_ADMIN_EMAIL.toLowerCase() && cleanPass === BLOG_ADMIN_PASSWORD;
-    const isMasterAdmin = cleanEmail === MASTER_ADMIN_EMAIL.toLowerCase() && cleanPass === MASTER_ADMIN_PASSWORD;
+    const blogEmail = getBlogAdminEmail();
+    const blogPassword = getBlogAdminPassword();
+    const masterEmail = getAdminEmail();
+    const masterPassword = getAdminPassword();
+
+    const isBlogAdmin =
+      blogEmail && blogPassword && cleanEmail === blogEmail && cleanPass === blogPassword;
+    const isMasterAdmin =
+      envAdminLoginConfigured() && cleanEmail === masterEmail && cleanPass === masterPassword;
 
     if (isBlogAdmin || isMasterAdmin) {
       return NextResponse.json({

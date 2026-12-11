@@ -1,4 +1,5 @@
 import { MongoClient } from 'mongodb';
+import { buildSeedUsers } from './adminEnv';
 
 // MongoDB Atlas is the only database source; no local-data fallback.
 
@@ -6,10 +7,7 @@ const MONGODB_URI = process.env.MONGODB_URI;
 
 // Default initial data for seeding
 const DEFAULT_SEEDS = {
-  users: [
-    { name: 'System Admin', email: 'admin@winningheaven.com', password: 'admin123', role: 'admin' },
-    { name: 'Demo Player', email: 'player@test.com', password: 'password123', role: 'user' }
-  ],
+  users: [],
   games: [
     { id: '1', title: 'JUWA', badge: 'hot', image: 'game_juwa.png', link: 'https://play.juwa.org/' },
     { id: '2', title: 'GAMEVAULT', badge: 'hot', image: 'game_gamevault.png', link: 'https://play.gamevault.com/' },
@@ -173,7 +171,12 @@ async function seedRealMongo(db) {
     const collections = await db.listCollections().toArray();
     const names = collections.map((collection) => collection.name);
 
-    for (const [key, value] of Object.entries(DEFAULT_SEEDS)) {
+    const seeds = {
+      ...DEFAULT_SEEDS,
+      users: buildSeedUsers()
+    };
+
+    for (const [key, value] of Object.entries(seeds)) {
       if (!names.includes(key) || (await db.collection(key).countDocuments()) === 0) {
         if (value.length > 0) {
           await db.collection(key).insertMany(value);

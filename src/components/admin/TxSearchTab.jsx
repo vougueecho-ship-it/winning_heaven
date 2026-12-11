@@ -5,6 +5,7 @@ import PanelModalBackdrop from '../PanelModalBackdrop';
 import usePollingSWR from '../../hooks/usePollingSWR';
 import { POLL } from '../../lib/pollingConfig';
 import { formatDeviceDateTime } from '../../lib/formatDateTime';
+import { getStaffAuditEmail } from '../../lib/adminEnvPublic';
 
 export default function TxSearchTab({ onInspectProof, adminUser }) {
   const [historySearch, setHistorySearch] = useState('');
@@ -63,7 +64,7 @@ export default function TxSearchTab({ onInspectProof, adminUser }) {
           status: targetNewStatus,
           note: overrideReason.trim() || (targetNewStatus === 'SUCCESS' ? 'Re-approved by admin' : 'Declined by Admin'),
           rejectionReason: overrideReason.trim() || (targetNewStatus === 'SUCCESS' ? '' : 'Declined by Admin'),
-          processedBy: adminUser?.email || 'admin@winningheaven.com'
+          processedBy: adminUser?.email || getStaffAuditEmail()
         })
       });
       const resData = await res.json();

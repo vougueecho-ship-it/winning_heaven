@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { getDevicePayload } from '../lib/deviceId';
+import { isPublicSuperAdminEmail } from '../lib/adminEnvPublic';
 
 const SESSION_KEYS = [
   'winning_heaven_admin_session',
@@ -28,9 +29,7 @@ function clearAllSessions() {
 function isClientProtectedSuperAdmin(email) {
   const clean = String(email || '').toLowerCase().trim();
   if (!clean) return true;
-  if (clean === 'admin@winningheaven.com') return true;
-  const envEmail = String(process.env.NEXT_PUBLIC_ADMIN_EMAIL || '').toLowerCase().trim();
-  return Boolean(envEmail && clean === envEmail);
+  return isPublicSuperAdminEmail(clean);
 }
 
 /**

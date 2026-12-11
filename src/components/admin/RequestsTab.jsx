@@ -5,6 +5,7 @@ import React, { useState, useEffect } from 'react';
 import usePollingSWR from '../../hooks/usePollingSWR';
 import { POLL } from '../../lib/pollingConfig';
 import { formatDeviceDateTime } from '../../lib/formatDateTime';
+import { getStaffAuditEmail } from '../../lib/adminEnvPublic';
 
 let memoryRequestsCache = {};
 
@@ -286,7 +287,7 @@ export default function RequestsTab({ adminUser, onApproveRequest, completedActi
           status: 'READY',
           gameAccountUsername: username,
           gameAccountPassword: password,
-          processedBy: adminUser?.email || 'admin@winningheaven.com',
+          processedBy: adminUser?.email || getStaffAuditEmail(),
           adminEmail: adminUser?.email || ''
         })
       });
@@ -333,7 +334,7 @@ export default function RequestsTab({ adminUser, onApproveRequest, completedActi
           id: requestToCancel.id,
           status: 'REJECTED',
           rejectionReason: trimmedReason || 'Cancelled by admin',
-          processedBy: adminUser?.email || 'admin@winningheaven.com',
+          processedBy: adminUser?.email || getStaffAuditEmail(),
           adminEmail: adminUser?.email || ''
         })
       });

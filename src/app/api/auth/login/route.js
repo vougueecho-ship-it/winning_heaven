@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getDb } from '../../../../lib/mongodb';
 import { healOrphanedDistributorPlayer } from '../../../../lib/orphanDistributorPlayer';
 import { isDeviceBlocked, trackDeviceSession } from '../../../../lib/deviceBlock';
+import { envAdminLoginConfigured, getAdminDisplayName, getAdminEmail, getAdminPassword } from '../../../../lib/adminEnv';
 
 export async function POST(req) {
   try {
@@ -17,19 +18,17 @@ export async function POST(req) {
     const inputEmail = email.toLowerCase().trim();
     const cleanDeviceId = deviceId ? String(deviceId).trim() : '';
 
-    const envAdminEmail = (process.env.ADMIN_EMAIL || process.env.NEXT_PUBLIC_ADMIN_EMAIL || '')
-      .toLowerCase()
-      .trim();
-    const envAdminPassword = process.env.ADMIN_PASSWORD || process.env.NEXT_PUBLIC_ADMIN_PASSWORD || '';
+    const envAdminEmail = getAdminEmail();
+    const envAdminPassword = getAdminPassword();
 
-    if (envAdminEmail && envAdminPassword) {
+    if (envAdminLoginConfigured()) {
       if (inputEmail === envAdminEmail) {
         if (password === envAdminPassword) {
           return NextResponse.json({
             success: true,
             message: 'Login successful!',
             user: {
-              name: 'System Admin',
+              name: getAdminDisplayName(),
               email: envAdminEmail,
               role: 'admin',
               coins: 0,

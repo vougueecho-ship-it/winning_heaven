@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import usePollingSWR from '../../hooks/usePollingSWR';
 import { POLL } from '../../lib/pollingConfig';
+import { getStaffAuditEmail } from '../../lib/adminEnvPublic';
 
 export default function ShiftDashboardTab({ adminUser, onInspectProof }) {
   const { data: reqData, mutate: mutateRequests } = usePollingSWR(
@@ -177,7 +178,7 @@ export default function ShiftDashboardTab({ adminUser, onInspectProof }) {
           status: 'READY',
           gameAccountUsername: username,
           gameAccountPassword: password,
-          processedBy: adminUser?.email || 'admin@winningheaven.com',
+          processedBy: adminUser?.email || getStaffAuditEmail(),
           adminEmail: adminUser?.email || ''
         })
       });
@@ -312,7 +313,7 @@ export default function ShiftDashboardTab({ adminUser, onInspectProof }) {
           id: notiId,
           status: 'COMPLETED',
           read: true,
-          processedBy: adminUser?.email || 'admin@winningheaven.com',
+          processedBy: adminUser?.email || getStaffAuditEmail(),
           adminEmail: adminUser?.email || ''
         })
       });
@@ -397,7 +398,7 @@ export default function ShiftDashboardTab({ adminUser, onInspectProof }) {
           status: 'HOLD',
           read: true,
           holdNote: reason,
-          processedBy: adminUser?.email || 'admin@winningheaven.com',
+          processedBy: adminUser?.email || getStaffAuditEmail(),
           adminEmail: adminUser?.email || ''
         })
       });
@@ -474,7 +475,7 @@ export default function ShiftDashboardTab({ adminUser, onInspectProof }) {
           status: 'CANCELLED',
           read: true,
           holdNote: 'Cancelled by Administrator',
-          processedBy: adminUser?.email || 'admin@winningheaven.com',
+          processedBy: adminUser?.email || getStaffAuditEmail(),
           adminEmail: adminUser?.email || ''
         })
       });

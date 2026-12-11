@@ -8,6 +8,17 @@ import LoadingOverlay from '../../components/LoadingOverlay';
 import { AdminGameModal, ApproveAccountModal, AdminGatewayModal, ViewProofModal, SupportModal } from '../../components/Modals';
 import useSessionGuard from '../../hooks/useSessionGuard';
 import { cleanErrorMessage } from '../../lib/safeFetch';
+import {
+  getPublicAdminDisplayName,
+  getPublicAdminEmail,
+  getStaffAuditEmail
+} from '../../lib/adminEnvPublic';
+
+function envLegacyAdminUser() {
+  const email = getPublicAdminEmail();
+  if (!email) return null;
+  return { name: getPublicAdminDisplayName(), email, role: 'admin' };
+}
 
 export default function AdminPage({ portalName, forcedRole }) {
   const [authenticated, setAuthenticated] = useState(false);
@@ -69,12 +80,27 @@ export default function AdminPage({ portalName, forcedRole }) {
           }
         }
       } catch (e) {
-        setAuthenticated(true);
-        setAdminUser({ name: 'System Admin', email: 'admin@winningheaven.com', role: 'admin' });
+        const legacy = envLegacyAdminUser();
+        if (legacy) {
+          setAuthenticated(true);
+          setAdminUser(legacy);
+        } else {
+          localStorage.removeItem('winning_heaven_admin_session');
+        }
       }
     } else if (adminSession === 'active') {
-      setAuthenticated(true);
-      setAdminUser({ name: 'System Admin', email: 'admin@winningheaven.com', role: 'admin' });
+      const legacy = envLegacyAdminUser();
+      if (legacy) {
+        setAuthenticated(true);
+        setAdminUser(legacy);
+        try {
+          localStorage.setItem('winning_heaven_admin_session', JSON.stringify(legacy));
+        } catch {
+          /* ignore */
+        }
+      } else {
+        localStorage.removeItem('winning_heaven_admin_session');
+      }
     }
 
     // Multi-tab Real-Time Synchronization Listener
@@ -86,7 +112,8 @@ export default function AdminPage({ portalName, forcedRole }) {
           try {
             setAdminUser(JSON.parse(sess));
           } catch (err) {
-            setAdminUser({ name: 'System Admin', email: 'admin@winningheaven.com', role: 'admin' });
+            const legacy = envLegacyAdminUser();
+            if (legacy) setAdminUser(legacy);
           }
         } else {
           setAuthenticated(false);
@@ -290,7 +317,7 @@ export default function AdminPage({ portalName, forcedRole }) {
       const response = await fetch('/api/coins-notifications', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, status, read, holdNote, processedBy: adminUser?.email || 'admin@winningheaven.com', adminEmail: adminUser?.email || '' })
+        body: JSON.stringify({ id, status, read, holdNote, processedBy: adminUser?.email || getStaffAuditEmail(), adminEmail: adminUser?.email || '' })
       });
       const data = await response.json();
       if (data.success) {
@@ -430,7 +457,7 @@ export default function AdminPage({ portalName, forcedRole }) {
           status: 'READY',
           gameAccountUsername: credData.username,
           gameAccountPassword: credData.password,
-          processedBy: adminUser?.email || 'admin@winningheaven.com',
+          processedBy: adminUser?.email || getStaffAuditEmail(),
           adminEmail: adminUser?.email || ''
         })
       });
@@ -465,7 +492,7 @@ export default function AdminPage({ portalName, forcedRole }) {
       const response = await fetch('/api/transactions', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: txId, status: 'SUCCESS', processedBy: adminUser?.email || 'admin@winningheaven.com' })
+        body: JSON.stringify({ id: txId, status: 'SUCCESS', processedBy: adminUser?.email || getStaffAuditEmail() })
       });
       const data = await response.json();
       if (data.success) {
@@ -518,7 +545,7 @@ export default function AdminPage({ portalName, forcedRole }) {
       const response = await fetch('/api/transactions', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: txId, status: 'FAILED', note: feedbackMsg || 'Declined by Admin', processedBy: adminUser?.email || 'admin@winningheaven.com' })
+        body: JSON.stringify({ id: txId, status: 'FAILED', note: feedbackMsg || 'Declined by Admin', processedBy: adminUser?.email || getStaffAuditEmail() })
       });
       const data = await response.json();
       if (data.success) {
@@ -827,7 +854,7 @@ export default function AdminPage({ portalName, forcedRole }) {
                   }} />
                   <input
                     type="email"
-                    placeholder="admin@winningheaven.com"
+                    placeholder={getPublicAdminEmail() || 'you@yourdomain.com'}
                     value={adminEmail}
                     onChange={(e) => { setAdminEmail(e.target.value); setLoginError(''); }}
                     required

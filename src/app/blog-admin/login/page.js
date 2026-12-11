@@ -78,7 +78,7 @@ export default function BlogAdminLoginPage() {
             <input
               type="email"
               required
-              placeholder="blogadmin@winningheaven.com"
+              placeholder="blog@yourdomain.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               style={{

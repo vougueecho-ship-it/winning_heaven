@@ -1,21 +1,16 @@
 import { cache } from './cache';
+import { getAdminEmail, isEnvSuperAdminEmail } from './adminEnv';
 
 const revokeKey = (email) => `session_revoked_${String(email || '').toLowerCase().trim()}`;
 
 /** Env-configured super admin email (not stored in the users collection). */
 export function getEnvSuperAdminEmail() {
-  return String(process.env.ADMIN_EMAIL || process.env.NEXT_PUBLIC_ADMIN_EMAIL || '')
-    .toLowerCase()
-    .trim();
+  return getAdminEmail();
 }
 
-/** True for the env super admin or the legacy hard-coded admin identity. */
+/** True for the env super admin only. */
 export function isProtectedSuperAdminEmail(email) {
-  const clean = String(email || '').toLowerCase().trim();
-  if (!clean) return false;
-  if (clean === 'admin@winningheaven.com') return true;
-  const envEmail = getEnvSuperAdminEmail();
-  return Boolean(envEmail && clean === envEmail);
+  return isEnvSuperAdminEmail(email);
 }
 
 /** Mark an email so active localStorage sessions are forced to log out. */

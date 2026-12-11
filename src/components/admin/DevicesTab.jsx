@@ -5,6 +5,7 @@ import usePollingSWR from '../../hooks/usePollingSWR';
 import { POLL } from '../../lib/pollingConfig';
 import PanelModalBackdrop from '../PanelModalBackdrop';
 import { formatDeviceDateTime } from '../../lib/formatDateTime';
+import { isPublicSuperAdminEmail } from '../../lib/adminEnvPublic';
 
 export default function DevicesTab({ adminUser }) {
   const [searchQuery, setSearchQuery] = useState('');
@@ -38,9 +39,9 @@ export default function DevicesTab({ adminUser }) {
     return () => clearTimeout(handler);
   }, [searchQuery]);
 
-  const isSuperAdmin = (adminUser?.role && adminUser.role.toLowerCase().split(',').map(r => r.trim()).includes('admin')) ||
-    adminUser?.email === process.env.NEXT_PUBLIC_ADMIN_EMAIL ||
-    adminUser?.email === 'admin@winningheaven.com';
+  const isSuperAdmin =
+    (adminUser?.role && adminUser.role.toLowerCase().split(',').map((r) => r.trim()).includes('admin')) ||
+    isPublicSuperAdminEmail(adminUser?.email);
 
   const swrKey = isSuperAdmin
     ? `/api/admin/devices?page=${page}&limit=${limit}&search=${encodeURIComponent(debouncedSearch)}&role=${encodeURIComponent(roleFilter)}&status=${encodeURIComponent(statusFilter)}&adminRole=${encodeURIComponent(adminUser?.role || '')}&adminEmail=${encodeURIComponent(adminUser?.email || '')}`

@@ -2,6 +2,7 @@ import webpush from 'web-push';
 import { createPrivateKey } from 'crypto';
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getMessaging } from 'firebase-admin/messaging';
+import { isEnvSuperAdminEmail } from './adminEnv';
 
 const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:support@winningheaven.com';
 
@@ -234,16 +235,6 @@ function parseStaffRoles(role) {
     .split(',')
     .map((r) => r.trim())
     .filter(Boolean);
-}
-
-function isEnvSuperAdminEmail(email) {
-  const clean = String(email || '').toLowerCase().trim();
-  if (!clean) return false;
-  if (clean === 'admin@winningheaven.com') return true;
-  const envEmail = String(process.env.ADMIN_EMAIL || process.env.NEXT_PUBLIC_ADMIN_EMAIL || '')
-    .toLowerCase()
-    .trim();
-  return Boolean(envEmail && clean === envEmail);
 }
 
 function staffCanReceiveAlert(roles, kind, { gameTitle, gameTitleLower, skipGameTitles, gamesById, allowedGameIds } = {}) {

@@ -6,6 +6,7 @@ import { parseRoles } from '../../lib/staffGameAccess';
 import GatewayRevenueBreakdown from './GatewayRevenueBreakdown';
 import { compressImageFile } from '../../lib/imageCompress';
 import { formatDeviceDateTime } from '../../lib/formatDateTime';
+import { getStaffAuditEmail } from '../../lib/adminEnvPublic';
 
 let memoryLedgerCache = {};
 
@@ -135,7 +136,7 @@ export default function LedgerTab({
             status: 'FAILED',
             note: overrideReason.trim() || 'Declined by Admin',
             rejectionReason: overrideReason.trim() || 'Declined by Admin',
-            processedBy: adminUser?.email || 'admin@winningheaven.com'
+            processedBy: adminUser?.email || getStaffAuditEmail()
           })
         });
         const resData = await res.json();
@@ -240,7 +241,7 @@ export default function LedgerTab({
       note: payoutCustomNote.trim() || `Payout processed to ${payoutGateway}`,
       payoutSent: parseFloat(payoutSentAmount || 0),
       payoutHold: holdVal,
-      processedBy: adminUser?.email || 'admin@winningheaven.com',
+      processedBy: adminUser?.email || getStaffAuditEmail(),
       payoutProof
     };
     if (holdVal > 0) {

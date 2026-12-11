@@ -24,10 +24,18 @@ A modern, highly responsive, dark-themed casino and sweepstakes landing page, pl
 
 To send real OTP emails and enable Google Sign-In, define the following variables inside your **`.env.local`** file:
 
+Copy `env.example` to `.env.local` and set secrets there (never commit `.env.local`).
+
 ```env
-# Secure Admin Portal Credentials
-NEXT_PUBLIC_ADMIN_EMAIL=admin@winningheaven.com
-NEXT_PUBLIC_ADMIN_PASSWORD=admin123
+# Super Admin (password is server-only — do NOT use NEXT_PUBLIC_* for ADMIN_PASSWORD)
+ADMIN_EMAIL=you@yourdomain.com
+ADMIN_PASSWORD=use-a-strong-random-password
+ADMIN_NAME=System Admin
+NEXT_PUBLIC_ADMIN_EMAIL=you@yourdomain.com
+
+# Blog admin (/blog-admin)
+BLOG_ADMIN_EMAIL=blog@yourdomain.com
+BLOG_ADMIN_PASSWORD=another-strong-password
 
 # Realtime: leave OFF on Hostinger Business (uses polling + push).
 # On VPS only, set true for SSE instant admin updates:
@@ -56,17 +64,14 @@ NEXT_PUBLIC_GOOGLE_CLIENT_ID=your_google_client_id_here
 
 ## 🔑 Secure Admin & Test Credentials
 
-The administrator and player accounts are pre-configured:
+Admin login is validated on the server using `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env.local`. Optional demo player seed: `SEED_DEMO_PLAYER_EMAIL` + `SEED_DEMO_PLAYER_PASSWORD` (only when the users collection is empty).
 
 ### 1. Player View (Landing page & Lobby)
 * **URL**: `http://localhost:3000/`
-* **Test Email**: `player@test.com`
-* **Test Password**: `password123`
 
 ### 2. Secure Admin View (Staff Dashboard)
 * **URL**: `http://localhost:3000/admin`
-* **Admin Email**: `admin@winningheaven.com` (Defined inside `.env.local`)
-* **Admin Password**: `admin123` (Defined inside `.env.local`)
+* Use the email and password from your `.env.local` (`ADMIN_*` variables).
 
 ---
 

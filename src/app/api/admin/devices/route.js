@@ -1,20 +1,14 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '../../../../lib/mongodb';
 import { blockDevicePermanently, unlinkDeviceRecord, unblockDevice, trackDeviceSession, parseUserAgent, getRolePostTitle } from '../../../../lib/deviceBlock';
+import { getAdminEmail, isEnvSuperAdminEmail } from '../../../../lib/adminEnv';
 
 function isSuperAdminUser(adminRole, adminEmail) {
   if (adminRole) {
     const roles = String(adminRole).toLowerCase().split(',').map(r => r.trim());
     if (roles.some(r => ['admin', 'super_admin', 'support_admin', 'support', 'operation_admin'].includes(r))) return true;
   }
-  const clean = String(adminEmail || '').toLowerCase().trim();
-  if (!clean) return false;
-  const allowed = [
-    'admin@winningheaven.com',
-    (process.env.ADMIN_EMAIL || '').toLowerCase().trim(),
-    (process.env.NEXT_PUBLIC_ADMIN_EMAIL || '').toLowerCase().trim()
-  ].filter(Boolean);
-  return allowed.includes(clean);
+  return isEnvSuperAdminEmail(adminEmail);
 }
 
 // GET list of active & inactive & blocked devices (Super Admin Only)
@@ -42,7 +36,7 @@ export async function GET(req) {
     // 1. Automatically register/update the Super Admin's current device session
     const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || 'Current Session';
     const userAgent = req.headers.get('user-agent') || '';
-    const envAdminEmail = (process.env.ADMIN_EMAIL || process.env.NEXT_PUBLIC_ADMIN_EMAIL || 'admin@winningheaven.com').toLowerCase().trim();
+    const envAdminEmail = getAdminEmail();
     const adminEmailClean = String(adminEmail || envAdminEmail).toLowerCase().trim();
 
     await trackDeviceSession(db, {
