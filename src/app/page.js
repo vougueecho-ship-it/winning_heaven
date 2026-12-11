@@ -498,7 +498,7 @@ export default function Home({ initialAuthTab = '', initialTab = 'main' }) {
   const handleLoginSuccess = (user) => {
     if (user.role === 'admin') {
       showToast('Admin credentials verified. Redirecting to Secure Workspace...', 'success');
-      localStorage.setItem('winning_heaven_admin_session', 'active');
+      localStorage.setItem('winning_heaven_admin_session', JSON.stringify(user));
       localStorage.setItem('winning_heaven_session', JSON.stringify(user));
       setTimeout(() => {
         window.location.href = '/admin';

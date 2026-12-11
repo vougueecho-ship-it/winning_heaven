@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '../../../../lib/mongodb';
-import { isSessionRevoked, isProtectedSuperAdminEmail, clearSessionRevoke } from '../../../../lib/sessionRevoke';
+import { isSessionRevoked, clearSessionRevoke } from '../../../../lib/sessionRevoke';
+import { isEnvSuperAdminEmail, isEnvSuperAdminSessionValid } from '../../../../lib/adminEnv';
 import { isDeviceBlocked, trackDeviceSession } from '../../../../lib/deviceBlock';
 
 /**
@@ -31,8 +32,17 @@ export async function GET(req) {
       });
     }
 
-    // Env / legacy super admin is not a DB user — never treat as missing/deleted.
-    if (isProtectedSuperAdminEmail(email)) {
+    // Env super admin: not in DB; session must carry credential revision from last login.
+    if (isEnvSuperAdminEmail(email)) {
+      const credentialRevision = searchParams.get('credentialRevision') || '';
+      if (!isEnvSuperAdminSessionValid(email, credentialRevision)) {
+        return NextResponse.json({
+          success: true,
+          valid: false,
+          reason: 'credentials_changed',
+          message: 'Admin credentials were updated. Please sign in again.'
+        });
+      }
       return NextResponse.json({ success: true, valid: true, role: 'admin' });
     }
 

@@ -2,7 +2,13 @@ import { NextResponse } from 'next/server';
 import { getDb } from '../../../../lib/mongodb';
 import { healOrphanedDistributorPlayer } from '../../../../lib/orphanDistributorPlayer';
 import { isDeviceBlocked, trackDeviceSession } from '../../../../lib/deviceBlock';
-import { envAdminLoginConfigured, getAdminDisplayName, getAdminEmail, getAdminPassword } from '../../../../lib/adminEnv';
+import {
+  envAdminLoginConfigured,
+  getAdminCredentialRevision,
+  getAdminDisplayName,
+  getAdminEmail,
+  getAdminPassword
+} from '../../../../lib/adminEnv';
 
 export async function POST(req) {
   try {
@@ -35,7 +41,8 @@ export async function POST(req) {
               referralCode: '',
               isSubscribed: false,
               distributorId: '',
-              allowedGameIds: []
+              allowedGameIds: [],
+              credentialRevision: getAdminCredentialRevision()
             }
           });
         }

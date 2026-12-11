@@ -2,7 +2,6 @@
 
 import { useEffect, useRef } from 'react';
 import { getDevicePayload } from '../lib/deviceId';
-import { isPublicSuperAdminEmail } from '../lib/adminEnvPublic';
 
 const SESSION_KEYS = [
   'winning_heaven_admin_session',
@@ -26,10 +25,35 @@ function clearAllSessions() {
   }
 }
 
-function isClientProtectedSuperAdmin(email) {
+function readCredentialRevisionForEmail(email) {
   const clean = String(email || '').toLowerCase().trim();
-  if (!clean) return true;
-  return isPublicSuperAdminEmail(clean);
+  if (!clean) return '';
+
+  try {
+    const adminRaw = localStorage.getItem('winning_heaven_admin_session');
+    if (adminRaw && adminRaw !== 'active') {
+      const admin = JSON.parse(adminRaw);
+      if (String(admin?.email || '').toLowerCase().trim() === clean) {
+        return String(admin.credentialRevision || '').trim();
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+
+  try {
+    const playerRaw = localStorage.getItem('winning_heaven_session');
+    if (playerRaw && playerRaw !== 'null') {
+      const player = JSON.parse(playerRaw);
+      if (String(player?.email || '').toLowerCase().trim() === clean) {
+        return String(player.credentialRevision || '').trim();
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+
+  return '';
 }
 
 /**
@@ -42,9 +66,7 @@ export default function useSessionGuard(email, { redirectTo = '/login', interval
 
   useEffect(() => {
     const cleanEmail = String(email || '').toLowerCase().trim();
-    // Super admin may only exist via env (not in DB). Never poll-kick them here;
-    // session-status also treats them as always valid.
-    if (!cleanEmail || isClientProtectedSuperAdmin(cleanEmail)) return undefined;
+    if (!cleanEmail) return undefined;
 
     let cancelled = false;
     let timer = null;
@@ -66,8 +88,12 @@ export default function useSessionGuard(email, { redirectTo = '/login', interval
       if (cancelled || redirectingRef.current) return;
       try {
         const { deviceId, deviceFingerprint, hardwareFingerprint } = getDevicePayload();
+        const credentialRevision = readCredentialRevisionForEmail(cleanEmail);
+        const revisionQuery = credentialRevision
+          ? `&credentialRevision=${encodeURIComponent(credentialRevision)}`
+          : '';
         const res = await fetch(
-          `/api/auth/session-status?email=${encodeURIComponent(cleanEmail)}&deviceId=${encodeURIComponent(deviceId)}&deviceFingerprint=${encodeURIComponent(deviceFingerprint)}&hardwareFingerprint=${encodeURIComponent(hardwareFingerprint || '')}`,
+          `/api/auth/session-status?email=${encodeURIComponent(cleanEmail)}&deviceId=${encodeURIComponent(deviceId)}&deviceFingerprint=${encodeURIComponent(deviceFingerprint)}&hardwareFingerprint=${encodeURIComponent(hardwareFingerprint || '')}${revisionQuery}`,
           { cache: 'no-store' }
         );
         const data = await res.json().catch(() => null);

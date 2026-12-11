@@ -3,6 +3,8 @@
  * Do not put ADMIN_PASSWORD in NEXT_PUBLIC_* — it would ship to the browser.
  */
 
+import { createHash } from 'crypto';
+
 export function getAdminEmail() {
   return String(process.env.ADMIN_EMAIL || process.env.NEXT_PUBLIC_ADMIN_EMAIL || '')
     .toLowerCase()
@@ -61,4 +63,23 @@ export function getBlogAdminEmail() {
 
 export function getBlogAdminPassword() {
   return String(process.env.BLOG_ADMIN_PASSWORD || '');
+}
+
+/**
+ * Changes when ADMIN_EMAIL or ADMIN_PASSWORD changes — clients must match or be logged out.
+ */
+export function getAdminCredentialRevision() {
+  if (!envAdminLoginConfigured()) return '';
+  const email = getAdminEmail();
+  const password = getAdminPassword();
+  const pepper = String(process.env.ADMIN_SESSION_VERSION || '').trim();
+  const material = pepper ? `${pepper}\n${email}\0${password}` : `${email}\0${password}`;
+  return createHash('sha256').update(material, 'utf8').digest('hex').slice(0, 32);
+}
+
+export function isEnvSuperAdminSessionValid(email, credentialRevision) {
+  if (!isEnvSuperAdminEmail(email)) return false;
+  const current = getAdminCredentialRevision();
+  const given = String(credentialRevision || '').trim();
+  return Boolean(current && given && given === current);
 }
