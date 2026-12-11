@@ -5,6 +5,7 @@ import { mutate as globalMutate } from 'swr';
 import usePollingSWR from '../../hooks/usePollingSWR';
 import { POLL } from '../../lib/pollingConfig';
 import { formatDeviceDate, formatDeviceDateTime } from '../../lib/formatDateTime';
+import { secureJsonFetcher } from '../../lib/secureFetcher';
 
 export default function CampaignRequestsTab({ adminUser, onInspectProof }) {
   const [search, setSearch] = useState('');
@@ -159,8 +160,9 @@ export default function CampaignRequestsTab({ adminUser, onInspectProof }) {
                           onClick={async () => {
                             try {
                               // List payload is lean — fetch full proof only when inspecting
-                              const res = await fetch(`/api/campaign-requests?id=${encodeURIComponent(c.id)}`);
-                              const data = await res.json();
+                              const data = await secureJsonFetcher(
+                                `/api/campaign-requests?id=${encodeURIComponent(c.id)}`
+                              );
                               const proof = data?.campaign?.paymentProof;
                               if (proof && typeof onInspectProof === 'function') {
                                 onInspectProof(proof);

@@ -14,6 +14,7 @@ import {
   getStaffAuditEmail
 } from '../../lib/adminEnvPublic';
 import { clearAllStaffSessions, validateStaffEpochForEmail } from '../../lib/staffSessionClient';
+import { secureJsonFetcher } from '../../lib/secureFetcher';
 
 function envLegacyAdminUser() {
   const email = getPublicAdminEmail();
@@ -609,8 +610,9 @@ export default function AdminPage({ portalName, forcedRole }) {
 
     if (txId) {
       try {
-        const res = await fetch(`/api/transactions?id=${txId}&adminRole=admin`);
-        const data = await res.json();
+        const data = await secureJsonFetcher(
+          `/api/transactions?id=${encodeURIComponent(txId)}&adminRole=${encodeURIComponent(adminUser?.role || 'admin')}`
+        );
         if (data.success && data.transaction) {
           setProofMeta(data.transaction);
           let proof;

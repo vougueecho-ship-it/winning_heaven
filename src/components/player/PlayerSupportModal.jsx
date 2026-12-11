@@ -5,6 +5,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ImageLightbox } from '../Modals';
 import { compressImageFile } from '../../lib/imageCompress';
 import { formatDeviceTime } from '../../lib/formatDateTime';
+import { resolveProtectedMediaUrl } from '../../lib/staffSessionClient';
+import { secureFetch } from '../../lib/secureFetcher';
 
 const QUICK_OPTIONS = [
   {
@@ -317,8 +319,9 @@ export default function PlayerSupportModal({
 
   // Download image attachment
   const handleDownloadImage = async (src, filename = 'attachment.jpg') => {
+    const authedSrc = resolveProtectedMediaUrl(src);
     try {
-      const res = await fetch(src);
+      const res = await secureFetch(authedSrc);
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -329,7 +332,7 @@ export default function PlayerSupportModal({
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
     } catch {
-      window.open(src, '_blank');
+      window.open(authedSrc, '_blank');
     }
   };
 
@@ -1226,7 +1229,7 @@ export default function PlayerSupportModal({
                             {hasMsgAttachment && (
                               <div style={{ marginTop: '0.45rem' }}>
                                 <img
-                                  src={msg.attachment}
+                                  src={resolveProtectedMediaUrl(msg.attachment)}
                                   alt="Attachment"
                                   style={{
                                     maxWidth: '100%',
@@ -1239,7 +1242,7 @@ export default function PlayerSupportModal({
                                   }}
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    setLightboxSrc(msg.attachment);
+                                    setLightboxSrc(resolveProtectedMediaUrl(msg.attachment));
                                   }}
                                 />
                                 <button
@@ -1872,7 +1875,11 @@ export default function PlayerSupportModal({
         )}
       </AnimatePresence>
 
-      <ImageLightbox src={lightboxSrc} onClose={() => setLightboxSrc('')} alt="Support attachment" />
+      <ImageLightbox
+        src={lightboxSrc ? resolveProtectedMediaUrl(lightboxSrc) : ''}
+        onClose={() => setLightboxSrc('')}
+        alt="Support attachment"
+      />
     </>
   );
 }

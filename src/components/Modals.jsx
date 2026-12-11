@@ -5,10 +5,13 @@ import PanelModalBackdrop from './PanelModalBackdrop';
 import PlayerSupportModal from './player/PlayerSupportModal';
 import { buildGatewayRedirectTemplate } from '../lib/gatewayPayLink';
 import { downloadProofImage, proofDownloadFilename } from '../lib/downloadProofImage';
+import { resolveProtectedMediaUrl } from '../lib/staffSessionClient';
+import { secureFetch } from '../lib/secureFetcher';
 
 /** Full-screen image viewer for chat attachments / proofs (works with base64; no new tab). */
 export function ImageLightbox({ src, onClose, alt = 'Screenshot' }) {
   if (!src) return null;
+  const displaySrc = resolveProtectedMediaUrl(src);
 
   return (
     <div
@@ -33,7 +36,7 @@ export function ImageLightbox({ src, onClose, alt = 'Screenshot' }) {
           onClick={async (e) => {
             e.stopPropagation();
             try {
-              const res = await fetch(src);
+              const res = await secureFetch(displaySrc);
               const blob = await res.blob();
               const url = URL.createObjectURL(blob);
               const a = document.createElement('a');
@@ -44,7 +47,7 @@ export function ImageLightbox({ src, onClose, alt = 'Screenshot' }) {
               document.body.removeChild(a);
               URL.revokeObjectURL(url);
             } catch {
-              window.open(src, '_blank');
+              window.open(displaySrc, '_blank');
             }
           }}
           aria-label="Download"
@@ -88,7 +91,7 @@ export function ImageLightbox({ src, onClose, alt = 'Screenshot' }) {
         </button>
       </div>
       <img
-        src={src}
+        src={displaySrc}
         alt={alt}
         onClick={(e) => e.stopPropagation()}
         style={{
@@ -938,6 +941,8 @@ export function AdminGatewayModal({ isOpen, onClose, onSave, editGateway }) {
 // --- G) VIEW RECEIPT PROOF MODAL ---
 // --- G) VIEW RECEIPT PROOF MODAL ---
 export function ViewProofModal({ isOpen, onClose, proofUrl, proofMeta }) {
+  const displayProofUrl =
+    proofUrl && proofUrl !== 'LOADING' ? resolveProtectedMediaUrl(proofUrl) : proofUrl;
   const [enlarged, setEnlarged] = useState(false);
   const [copiedField, setCopiedField] = useState('');
   const [downloading, setDownloading] = useState(false);
@@ -1066,9 +1071,9 @@ export function ViewProofModal({ isOpen, onClose, proofUrl, proofMeta }) {
 
             {/* Proof Screenshot Image */}
             <div style={{ width: '100%', minHeight: '180px', maxHeight: '62vh', overflowY: 'auto', borderRadius: '12px', background: '#090a10', border: '1px solid rgba(255,255,255,0.05)', padding: '0.25rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              {proofUrl ? (
+              {displayProofUrl && displayProofUrl !== 'LOADING' ? (
                 <img
-                  src={proofUrl}
+                  src={displayProofUrl}
                   alt="Payment Screenshot Receipt proof"
                   onClick={() => setEnlarged(true)}
                   title="Click to enlarge"
@@ -1076,13 +1081,18 @@ export function ViewProofModal({ isOpen, onClose, proofUrl, proofMeta }) {
                 />
               ) : (
                 <div style={{ textAlign: 'center', padding: '2rem', opacity: 0.6 }}>
-                  <i className="fa-solid fa-spinner fa-spin" style={{ fontSize: '2rem', color: 'var(--gold-primary)', marginBottom: '0.5rem', display: 'block' }}></i>
-                  <div style={{ fontSize: '0.75rem' }}>Loading receipt proof...</div>
+                  <i
+                    className={`fa-solid ${proofUrl === 'LOADING' || !proofUrl ? 'fa-spinner fa-spin' : 'fa-image'}`}
+                    style={{ fontSize: '2rem', color: 'var(--gold-primary)', marginBottom: '0.5rem', display: 'block' }}
+                  />
+                  <div style={{ fontSize: '0.75rem' }}>
+                    {proofUrl === 'LOADING' || !proofUrl ? 'Loading receipt proof...' : 'No receipt image available.'}
+                  </div>
                 </div>
               )}
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.25rem' }}>
-              {proofUrl ? (
+              {displayProofUrl && displayProofUrl !== 'LOADING' ? (
                 <button
                   type="button"
                   className="submit-btn"
@@ -1094,7 +1104,7 @@ export function ViewProofModal({ isOpen, onClose, proofUrl, proofMeta }) {
                     setDownloading(true);
                     try {
                       const ok = await downloadProofImage(
-                        proofUrl,
+                        displayProofUrl,
                         proofDownloadFilename(proofMeta || {}, 'screenshot')
                       );
                       if (!ok) setDownloadError('Could not save — try right-click the image → Save image.');
@@ -1117,8 +1127,8 @@ export function ViewProofModal({ isOpen, onClose, proofUrl, proofMeta }) {
           </div>
         </div>
       </PanelModalBackdrop>
-      {enlarged && proofUrl ? (
-        <ImageLightbox src={proofUrl} onClose={() => setEnlarged(false)} alt="Payment screenshot" />
+      {enlarged && displayProofUrl && displayProofUrl !== 'LOADING' ? (
+        <ImageLightbox src={displayProofUrl} onClose={() => setEnlarged(false)} alt="Payment screenshot" />
       ) : null}
     </>
   );

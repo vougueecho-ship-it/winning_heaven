@@ -5,6 +5,8 @@ import { registerNativeBackHandler } from '../../lib/nativeBack';
 import { ImageLightbox } from '../Modals';
 import { formatDeviceTime } from '../../lib/formatDateTime';
 import DirectChatDepositModal from './DirectChatDepositModal';
+import { resolveProtectedMediaUrl } from '../../lib/staffSessionClient';
+import { secureFetch } from '../../lib/secureFetcher';
 
 const QUICK_REACTION_EMOJIS = ['❤️', '👍', '🔥', '😂', '🎰', '👏'];
 
@@ -93,8 +95,9 @@ export default function SupportTab({ adminUser }) {
 
   // Download image from attachment URL
   const handleDownloadImage = async (src, filename = 'attachment.jpg') => {
+    const authedSrc = resolveProtectedMediaUrl(src);
     try {
-      const res = await fetch(src);
+      const res = await secureFetch(authedSrc);
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -105,7 +108,7 @@ export default function SupportTab({ adminUser }) {
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
     } catch {
-      window.open(src, '_blank');
+      window.open(authedSrc, '_blank');
     }
   };
 
@@ -1820,7 +1823,7 @@ export default function SupportTab({ adminUser }) {
                             {msg.attachment && (
                               <div style={{ marginTop: '0.5rem' }}>
                                 <img
-                                  src={msg.attachment}
+                                  src={resolveProtectedMediaUrl(msg.attachment)}
                                   alt="Chat attachment"
                                   loading="lazy"
                                   style={{
@@ -1836,7 +1839,7 @@ export default function SupportTab({ adminUser }) {
                                   }}
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    setLightboxSrc(msg.attachment);
+                                    setLightboxSrc(resolveProtectedMediaUrl(msg.attachment));
                                   }}
                                   title="Click to enlarge"
                                 />
@@ -3001,7 +3004,11 @@ export default function SupportTab({ adminUser }) {
         </div>
       )}
 
-      <ImageLightbox src={lightboxSrc} onClose={() => setLightboxSrc('')} alt="Chat screenshot" />
+      <ImageLightbox
+        src={lightboxSrc ? resolveProtectedMediaUrl(lightboxSrc) : ''}
+        onClose={() => setLightboxSrc('')}
+        alt="Chat screenshot"
+      />
 
       {/* Direct Chat Deposit & Coins Loading Modal */}
       {showDirectDepositModal && (

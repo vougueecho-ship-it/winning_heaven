@@ -2,6 +2,9 @@
  * Download payment screenshot (base64 / data URL / http) as a file in the browser.
  */
 
+import { resolveProtectedMediaUrl } from './staffSessionClient';
+import { secureFetch } from './secureFetcher';
+
 function safeFilename(filename) {
   return (filename || 'payment-proof.jpg').replace(/[^\w.\-@]+/g, '_').slice(0, 120) || 'payment-proof.jpg';
 }
@@ -71,7 +74,7 @@ function blobViaCanvas(dataUrl) {
 }
 
 export async function downloadProofImage(src, filename = 'payment-proof.jpg') {
-  const normalized = normalizeImageSrc(src);
+  const normalized = normalizeImageSrc(resolveProtectedMediaUrl(normalizeImageSrc(src) || src));
   if (!normalized) return false;
 
   try {
@@ -91,7 +94,7 @@ export async function downloadProofImage(src, filename = 'payment-proof.jpg') {
       return true;
     }
 
-    const res = await fetch(normalized, { credentials: 'same-origin' });
+    const res = await secureFetch(normalized);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const blob = await res.blob();
     triggerBlobDownload(blob, filename);

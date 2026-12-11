@@ -5,6 +5,7 @@ import { mutate } from 'swr';
 import AdminDashboard from '../../components/AdminDashboard';
 import { AdminGameModal, ApproveAccountModal, AdminGatewayModal, ViewProofModal } from '../../components/Modals';
 import { cleanErrorMessage } from '../../lib/safeFetch';
+import { secureJsonFetcher } from '../../lib/secureFetcher';
 
 export default function DistributorAdminShell({ distSession, onLogout }) {
   const distId = distSession?.id || '';
@@ -69,10 +70,9 @@ export default function DistributorAdminShell({ distSession, onLogout }) {
         setProofModalOpen(true);
       }
       try {
-        const res = await fetch(
-          `/api/transactions?id=${txId}&adminRole=${encodeURIComponent(adminUser.role)}&email=${encodeURIComponent(adminUser.email)}&adminDistributorId=${distId}`
+        const data = await secureJsonFetcher(
+          `/api/transactions?id=${encodeURIComponent(txId)}&adminRole=${encodeURIComponent(adminUser.role)}&email=${encodeURIComponent(adminUser.email)}&adminDistributorId=${encodeURIComponent(distId)}`
         );
-        const data = await res.json();
         if (data.success && data.transaction) {
           setProofMeta(data.transaction);
           let targetImage;

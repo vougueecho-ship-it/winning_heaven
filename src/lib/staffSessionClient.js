@@ -80,6 +80,13 @@ export function appendSessionAuthToUrl(url) {
   }
 }
 
+/** Lazy-loaded chat attachments require signed query params; inline data URLs stay as-is. */
+export function resolveProtectedMediaUrl(url) {
+  if (!url || typeof url !== 'string') return '';
+  if (url.startsWith('data:') || url.startsWith('blob:')) return url;
+  return appendSessionAuthToUrl(url);
+}
+
 export function readAdminSessionRecord() {
   try {
     const raw = localStorage.getItem('winning_heaven_admin_session');
