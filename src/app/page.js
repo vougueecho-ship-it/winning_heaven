@@ -274,7 +274,9 @@ export default function Home({ initialAuthTab = '', initialTab = 'main' }) {
   );
 
   const { data: credentialsData } = usePollingSWR(
-    emailQuery ? `/api/game-accounts?email=${emailQuery}` : null,
+    emailQuery
+      ? `/api/game-accounts?email=${emailQuery}&viewerEmail=${encodeURIComponent(emailQuery)}`
+      : null,
     POLL.PLAYER,
     { fallbackData: cachedCredentials ? { success: true, gameAccounts: cachedCredentials } : undefined }
   );
@@ -447,7 +449,10 @@ export default function Home({ initialAuthTab = '', initialTab = 'main' }) {
         return;
       }
       try {
-        const res = await fetch(`/api/support?email=${encodeURIComponent(email)}`, { cache: 'no-store' });
+        const res = await fetch(
+          `/api/support?email=${encodeURIComponent(email)}&viewerEmail=${encodeURIComponent(email)}&viewerRole=player`,
+          { cache: 'no-store' }
+        );
         const data = await res.json().catch(() => null);
         if (cancelled || !data?.success) return;
         const adminMsgs = (data.messages || []).filter((m) => m?.senderType === 'admin');

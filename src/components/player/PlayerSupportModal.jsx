@@ -253,7 +253,9 @@ export default function PlayerSupportModal({
 
     const fetchMessages = async () => {
       try {
-        const res = await fetch(`/api/support?email=${encodeURIComponent(identity.email)}`);
+        const res = await fetch(
+          `/api/support?email=${encodeURIComponent(identity.email)}&viewerEmail=${encodeURIComponent(identity.email)}&viewerRole=player`
+        );
         const data = await res.json();
         if (data.success) {
           const newMsgs = data.messages || [];

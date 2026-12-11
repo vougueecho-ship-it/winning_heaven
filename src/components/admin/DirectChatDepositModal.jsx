@@ -151,7 +151,9 @@ export default function DirectChatDepositModal({
     if (!playerEmail || !selectedGameTitle || !isOpen) return;
 
     let isMounted = true;
-    fetch(`/api/game-accounts?email=${encodeURIComponent(playerEmail)}`)
+    fetch(
+      `/api/game-accounts?email=${encodeURIComponent(playerEmail)}&adminRole=${encodeURIComponent(adminUser?.role || 'support_admin')}`
+    )
       .then((res) => res.json())
       .then((data) => {
         if (!isMounted) return;

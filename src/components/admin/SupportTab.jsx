@@ -141,6 +141,7 @@ export default function SupportTab({ adminUser }) {
   };
 
   const distQueryParam = adminUser?.distributorId ? `&adminDistributorId=${adminUser.distributorId}` : '';
+  const staffQueryParam = `&adminRole=${encodeURIComponent(adminUser?.role || '')}`;
 
   // Android back: close lightbox first, then open chat
   useEffect(() => {
@@ -156,7 +157,7 @@ export default function SupportTab({ adminUser }) {
   }, [activeChatEmail, lightboxSrc]);
 
   const { data: convData, mutate: mutateConversations, error: convError } = usePollingSWR(
-    `/api/support?limit=200${distQueryParam}`,
+    `/api/support?limit=200${distQueryParam}${staffQueryParam}`,
     POLL.SUPPORT
   );
 
@@ -169,7 +170,7 @@ export default function SupportTab({ adminUser }) {
     isValidating: chatValidating
   } = usePollingSWR(
     activeChatEmail
-      ? `/api/support?email=${encodeURIComponent(activeChatEmail)}&limit=100${distQueryParam}&viewerRole=admin`
+      ? `/api/support?email=${encodeURIComponent(activeChatEmail)}&limit=100${distQueryParam}${staffQueryParam}&viewerRole=admin`
       : null,
     POLL.CHAT,
     { keepPreviousData: false }
@@ -225,7 +226,7 @@ export default function SupportTab({ adminUser }) {
           ? `&adminDistributorId=${encodeURIComponent(adminUser.distributorId)}`
           : '';
         const res = await fetch(
-          `/api/users?search=${encodeURIComponent(q)}&limit=8&page=1${distParam}`,
+          `/api/users?search=${encodeURIComponent(q)}&limit=8&page=1&adminRole=${encodeURIComponent(adminUser?.role || '')}${distParam}`,
           { signal: controller.signal }
         );
         const data = await res.json();

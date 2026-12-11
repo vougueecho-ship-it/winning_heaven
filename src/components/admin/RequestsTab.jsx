@@ -62,7 +62,9 @@ export default function RequestsTab({ adminUser, onApproveRequest, completedActi
   // Check for existing game account and pre-fill credentials
   useEffect(() => {
     if (selectedPlayerEmail && selectedGameTitle) {
-      fetch(`/api/game-accounts?email=${encodeURIComponent(selectedPlayerEmail)}`)
+      fetch(
+        `/api/game-accounts?email=${encodeURIComponent(selectedPlayerEmail)}&adminRole=${encodeURIComponent(adminUser?.role || '')}`
+      )
         .then(res => res.json())
         .then(data => {
           if (data.success && data.gameAccounts) {

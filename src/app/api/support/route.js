@@ -7,6 +7,7 @@ import { publishAdminEvent } from '../../../lib/adminEvents';
 import { hqSupportListMatch, resolveSupportDistributor } from '../../../lib/supportDistributor';
 import { emailsBelongingToDistributors } from '../../../lib/resolvePlayerDistributor';
 import { isDeviceBlocked, trackDeviceSession } from '../../../lib/deviceBlock';
+import { hasStaffRole } from '../../../lib/apiStaffAuth';
 
 // GET support chat messages
 export async function GET(req) {
@@ -51,6 +52,8 @@ export async function GET(req) {
       // HQ inbox: only platform players (no distributor office on account)
       baseQuery = hqSupportListMatch();
     }
+
+    const adminRole = searchParams.get('adminRole') || '';
 
     if (email) {
       // Return conversation history for a specific player (text first — no inline base64)
@@ -108,6 +111,10 @@ export async function GET(req) {
 
       const viewerEmail = (searchParams.get('viewerEmail') || searchParams.get('senderEmail') || '').toLowerCase().trim();
       const viewerRole = (searchParams.get('viewerRole') || searchParams.get('role') || '').toLowerCase().trim();
+      const staffViewer = hasStaffRole(adminRole) || hasStaffRole(viewerRole);
+      if (!staffViewer && viewerEmail !== emailKey) {
+        return NextResponse.json({ success: false, message: 'Access denied.' }, { status: 403 });
+      }
       const clientIp = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || '';
 
       // Check device block status specifically for the player (emailKey)
@@ -222,6 +229,10 @@ export async function GET(req) {
         isBlocked: isChatBlocked,
         deviceInfo
       });
+    }
+
+    if (!hasStaffRole(adminRole)) {
+      return NextResponse.json({ success: false, message: 'Access denied.' }, { status: 403 });
     }
 
     // Admin / distributor conversation list — group by player so unread chats

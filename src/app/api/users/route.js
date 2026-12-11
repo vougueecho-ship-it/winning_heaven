@@ -4,12 +4,14 @@ import { cache } from '../../../lib/cache';
 import { isCoinsAdminRole } from '../../../lib/staffGameAccess';
 import { purgeAccountAccess } from '../../../lib/sessionRevoke';
 import { notifyUserAsync } from '../../../lib/userAlertService';
+import { hasStaffRole } from '../../../lib/apiStaffAuth';
 
 // GET users (Admin listing, or referrals query)
 export async function GET(req) {
   try {
     const { searchParams } = new URL(req.url);
     const referredBy = searchParams.get('referredBy');
+    const adminRole = searchParams.get('adminRole') || '';
     const search = searchParams.get('search') || '';
     const page = parseInt(searchParams.get('page') || '1', 10);
     const limit = parseInt(searchParams.get('limit') || '25', 10);
@@ -45,6 +47,10 @@ export async function GET(req) {
         .toArray();
 
       return NextResponse.json({ success: true, referrals });
+    }
+
+    if (!hasStaffRole(adminRole)) {
+      return NextResponse.json({ success: false, message: 'Access denied.' }, { status: 403 });
     }
 
     const segment = searchParams.get('segment');

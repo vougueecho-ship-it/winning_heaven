@@ -18,6 +18,7 @@ import {
   playerNeedsGameCredentials
 } from '../../../lib/credentialsAccountRequest';
 import { loadMergedFrontendSettingsForEmail } from '../../../lib/playerFrontendSettings';
+import { hasStaffRole } from '../../../lib/apiStaffAuth';
 
 // GET transactions (supports filtering by email for users, or returning all for admins)
 export async function GET(req) {
@@ -31,14 +32,12 @@ export async function GET(req) {
       if (!tx) {
         return NextResponse.json({ success: false, message: 'Transaction not found.' }, { status: 404 });
       }
-      if (tx.type === 'WEBSITE_COMMISSION_PAYMENT') {
-        const adminRole = searchParams.get('adminRole') || '';
-        const userEmailParam = searchParams.get('email') || '';
-        const callerEmail = userEmailParam.toLowerCase().trim();
-        const txEmail = (tx.userEmail || '').toLowerCase().trim();
-        if (adminRole !== 'admin' && callerEmail !== txEmail) {
-          return NextResponse.json({ success: false, message: 'Access denied.' }, { status: 403 });
-        }
+      const adminRole = searchParams.get('adminRole') || '';
+      const userEmailParam = searchParams.get('email') || '';
+      const callerEmail = userEmailParam.toLowerCase().trim();
+      const txEmail = (tx.userEmail || '').toLowerCase().trim();
+      if (!hasStaffRole(adminRole) && callerEmail !== txEmail) {
+        return NextResponse.json({ success: false, message: 'Access denied.' }, { status: 403 });
       }
       return NextResponse.json({ success: true, transaction: tx });
     }
