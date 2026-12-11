@@ -1,16 +1,25 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '../../../lib/mongodb';
 import { cache } from '../../../lib/cache';
+import {
+  authFailureResponse,
+  readStaffAuthFromSearchParams,
+  requireStaffPortalAccess
+} from '../../../lib/staffApiAuth';
 
 // GET settings
-export async function GET() {
+export async function GET(req) {
   try {
+    const { searchParams } = new URL(req.url);
+    const auth = readStaffAuthFromSearchParams(searchParams);
+    const db = await getDb();
+    const access = await requireStaffPortalAccess(db, auth);
+    if (!access.ok) return authFailureResponse(access);
+
     const cachedSettings = cache.get('settings_all');
     if (cachedSettings) {
       return NextResponse.json({ success: true, settings: cachedSettings });
     }
-
-    const db = await getDb();
     const settingsCollection = db.collection('settings');
     
     let settings = await settingsCollection.findOne({ id: 'global_settings' });

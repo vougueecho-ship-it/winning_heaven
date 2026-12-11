@@ -4,6 +4,11 @@ import { typeBExclusionFilter } from '../../../../lib/typeBDistributors';
 import { cache } from '../../../../lib/cache';
 import { notifyStaffAsync } from '../../../../lib/pushNotifications';
 import { excludeAwaitingCoinsApprovalFilter } from '../../../../lib/credentialsAccountRequest';
+import {
+  authFailureResponse,
+  readStaffAuthFromSearchParams,
+  requireStaffPortalAccess
+} from '../../../../lib/staffApiAuth';
 
 // Pending items older than this (with staff online) count as unresponded.
 const UNRESPONDED_AFTER_MS = 5 * 60 * 1000;
@@ -13,8 +18,11 @@ export async function GET(req) {
   try {
     const { searchParams } = new URL(req.url);
     const adminDistributorId = searchParams.get('adminDistributorId');
+    const auth = readStaffAuthFromSearchParams(searchParams);
 
     const db = await getDb();
+    const access = await requireStaffPortalAccess(db, auth);
+    if (!access.ok) return authFailureResponse(access);
     const usersCollection = db.collection('users');
 
     const staffQuery = adminDistributorId

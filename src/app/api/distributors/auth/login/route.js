@@ -1,5 +1,12 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '../../../../../lib/mongodb';
+import {
+  findAndVerifyDocPassword,
+  findAndVerifyUserPassword,
+  upgradeDocPasswordHashIfNeeded,
+  upgradeUserPasswordHashIfNeeded
+} from '../../../../../lib/loginCredentials';
+import { enrichSessionPayload } from '../../../../../lib/sessionTokens';
 
 // POST login distributor or distributor staff
 export async function POST(req) {
@@ -26,35 +33,36 @@ export async function POST(req) {
 
     // 1. Try finding in distributors collection
     const distributorsCollection = db.collection('distributors');
-    const matchedDistributor = await distributorsCollection.findOne({
-      email: email.toLowerCase().trim(),
-      password: password.trim()
-    });
+    const matchedDistributor = await findAndVerifyDocPassword(
+      distributorsCollection,
+      cleanEmail,
+      password
+    );
 
     if (matchedDistributor) {
+      await upgradeDocPasswordHashIfNeeded(distributorsCollection, matchedDistributor, password);
+      const distributor = await enrichSessionPayload(db, {
+        id: matchedDistributor.id,
+        name: matchedDistributor.name,
+        email: matchedDistributor.email,
+        role: 'distributor',
+        type: matchedDistributor.type,
+        commissionRate: matchedDistributor.commissionRate,
+        isStaff: false
+      });
       return NextResponse.json({
         success: true,
         message: 'Login successful!',
-        distributor: {
-          id: matchedDistributor.id,
-          name: matchedDistributor.name,
-          email: matchedDistributor.email,
-          role: 'distributor',
-          type: matchedDistributor.type,
-          commissionRate: matchedDistributor.commissionRate,
-          isStaff: false
-        }
+        distributor
       });
     }
 
     // 2. Try finding in users collection (for distributor staff)
     const usersCollection = db.collection('users');
-    const matchedStaff = await usersCollection.findOne({
-      email: email.toLowerCase().trim(),
-      password: password.trim()
-    });
+    const matchedStaff = await findAndVerifyUserPassword(usersCollection, cleanEmail, password);
 
     if (matchedStaff && matchedStaff.distributorId && matchedStaff.distributorId !== '' && matchedStaff.role !== 'user') {
+      await upgradeUserPasswordHashIfNeeded(usersCollection, matchedStaff, password);
       if (matchedStaff.status === 'SUSPENDED') {
         return NextResponse.json({ success: false, message: 'Your account has been suspended.' }, { status: 403 });
       }
@@ -62,20 +70,22 @@ export async function POST(req) {
       // Fetch the parent distributor to get their details
       const parentDistributor = await distributorsCollection.findOne({ id: matchedStaff.distributorId });
       
+      const distributor = await enrichSessionPayload(db, {
+        id: matchedStaff.distributorId,
+        name: matchedStaff.name,
+        email: matchedStaff.email,
+        role: 'distributor_staff',
+        staffRole: matchedStaff.role,
+        allowedGameIds: matchedStaff.allowedGameIds || [],
+        type: parentDistributor ? parentDistributor.type : 'B',
+        isStaff: true,
+        commissionRate: parentDistributor ? parentDistributor.commissionRate : 0,
+        distributorId: matchedStaff.distributorId
+      });
       return NextResponse.json({
         success: true,
         message: 'Login successful!',
-        distributor: {
-          id: matchedStaff.distributorId,
-          name: matchedStaff.name,
-          email: matchedStaff.email,
-          role: 'distributor_staff',
-          staffRole: matchedStaff.role,
-          allowedGameIds: matchedStaff.allowedGameIds || [],
-          type: parentDistributor ? parentDistributor.type : 'B',
-          isStaff: true,
-          commissionRate: parentDistributor ? parentDistributor.commissionRate : 0
-        }
+        distributor
       });
     }
 

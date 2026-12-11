@@ -11,6 +11,10 @@ import {
 import { restoreDistributorFromArchive } from '../../../../lib/restoreDistributor';
 import { parseAdminRoles } from '../../../../lib/apiStaffAuth';
 import { isEnvSuperAdminEmail } from '../../../../lib/adminEnv';
+import {
+  readStaffAuthFromSearchParams,
+  requireStaffPortalAccess
+} from '../../../../lib/staffApiAuth';
 
 function isSuperAdminCaller(adminRole, adminEmail) {
   const roles = parseAdminRoles(adminRole);
@@ -44,7 +48,17 @@ async function movePlayerOpsToHq(db, cleanEmail, formerDistributorId = '') {
 // GET deleted players list (Super Admin only)
 export async function GET(req) {
   try {
+    const { searchParams } = new URL(req.url);
+    const auth = readStaffAuthFromSearchParams(searchParams);
     const db = await getDb();
+    const access = await requireStaffPortalAccess(db, auth, { superAdminOnly: true });
+    if (!access.ok) {
+      return NextResponse.json(
+        { success: false, message: access.message || 'Access denied.' },
+        { status: access.status || 403 }
+      );
+    }
+
     const deletedCollection = db.collection('deletedUsers');
 
     const deletedPlayers = await deletedCollection

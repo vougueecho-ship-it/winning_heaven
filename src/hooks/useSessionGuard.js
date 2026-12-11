@@ -5,6 +5,7 @@ import { getDevicePayload } from '../lib/deviceId';
 import {
   clearAllStaffSessions,
   readCredentialRevisionForEmail,
+  readActiveSessionRecord,
   readStaffRoleForEmail,
   userHasStaffPortalRoleClient,
   validateStaffEpochForEmail
@@ -52,11 +53,16 @@ export default function useSessionGuard(email, { redirectTo = '/login', interval
 
         const { deviceId, deviceFingerprint, hardwareFingerprint } = getDevicePayload();
         const credentialRevision = readCredentialRevisionForEmail(cleanEmail);
+        const session = readActiveSessionRecord();
         const revisionQuery = credentialRevision
           ? `&credentialRevision=${encodeURIComponent(credentialRevision)}`
           : '';
+        const tokenQuery =
+          session?.staffToken && String(session.email || '').toLowerCase() === cleanEmail
+            ? `&staffToken=${encodeURIComponent(session.staffToken)}&adminEmail=${encodeURIComponent(session.email)}`
+            : '';
         const res = await fetch(
-          `/api/auth/session-status?email=${encodeURIComponent(cleanEmail)}&deviceId=${encodeURIComponent(deviceId)}&deviceFingerprint=${encodeURIComponent(deviceFingerprint)}&hardwareFingerprint=${encodeURIComponent(hardwareFingerprint || '')}${revisionQuery}`,
+          `/api/auth/session-status?email=${encodeURIComponent(cleanEmail)}&deviceId=${encodeURIComponent(deviceId)}&deviceFingerprint=${encodeURIComponent(deviceFingerprint)}&hardwareFingerprint=${encodeURIComponent(hardwareFingerprint || '')}${revisionQuery}${tokenQuery}`,
           { cache: 'no-store' }
         );
         const data = await res.json().catch(() => null);

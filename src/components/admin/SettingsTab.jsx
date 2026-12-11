@@ -3,7 +3,9 @@
 import React, { useState, useEffect } from 'react';
 import useSWR from 'swr';
 
-const fetcher = (...args) => fetch(...args).then((res) => res.json());
+import { secureJsonFetcher } from '../../lib/secureFetcher';
+
+const fetcher = secureJsonFetcher;
 
 export default function SettingsTab({ onUpdateSettings }) {
   const { data: settingsData, error, mutate } = useSWR('/api/settings', fetcher);

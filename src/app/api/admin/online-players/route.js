@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '../../../../lib/mongodb';
-import { hasStaffRole, STAFF_ROLE_SET } from '../../../../lib/apiStaffAuth';
+import { STAFF_ROLE_SET } from '../../../../lib/apiStaffAuth';
+import {
+  authFailureResponse,
+  readStaffAuthFromSearchParams,
+  requireStaffPortalAccess
+} from '../../../../lib/staffApiAuth';
 
 /** Player considered online if heartbeat within this window (session-status polls ~2.5s). */
 const ONLINE_MS = 90 * 1000;
@@ -18,14 +23,12 @@ function isPlayerRole(role) {
 export async function GET(req) {
   try {
     const { searchParams } = new URL(req.url);
-    const adminRole = searchParams.get('adminRole') || '';
     const adminDistributorId = searchParams.get('adminDistributorId') || '';
-
-    if (!hasStaffRole(adminRole)) {
-      return NextResponse.json({ success: false, message: 'Access denied.' }, { status: 403 });
-    }
+    const auth = readStaffAuthFromSearchParams(searchParams);
 
     const db = await getDb();
+    const access = await requireStaffPortalAccess(db, auth);
+    if (!access.ok) return authFailureResponse(access);
     const onlineSince = new Date(Date.now() - ONLINE_MS);
 
     const sessions = await db

@@ -5,7 +5,9 @@ import React, { useState } from 'react';
 import useSWR from 'swr';
 import DistributorOnboardKitModal from './DistributorOnboardKitModal';
 
-const fetcher = (...args) => fetch(...args).then((res) => res.json());
+import { secureJsonFetcher } from '../../lib/secureFetcher';
+
+const fetcher = secureJsonFetcher;
 
 export default function DistributorsTab() {
   const { data, mutate } = useSWR('/api/distributors', fetcher);

@@ -4,7 +4,9 @@ import React, { useState } from 'react';
 import useSWR from 'swr';
 import { formatDeviceDateTime } from '../../lib/formatDateTime';
 
-const fetcher = (...args) => fetch(...args).then((res) => res.json());
+import { secureJsonFetcher, withSessionAuthBody } from '../../lib/secureFetcher';
+
+const fetcher = secureJsonFetcher;
 
 // Human-friendly label + colour for the deleted account's type.
 const ROLE_LABELS = {
@@ -71,7 +73,7 @@ export default function DeletedPlayersTab({ adminUser }) {
       const response = await fetch('/api/admin/deleted-players', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email })
+        body: JSON.stringify(withSessionAuthBody({ email }))
       });
       const resData = await response.json();
       if (resData.success) {
@@ -108,7 +110,7 @@ export default function DeletedPlayersTab({ adminUser }) {
       const response = await fetch('/api/admin/deleted-players', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, ...staffPayload() })
+        body: JSON.stringify(withSessionAuthBody({ email, ...staffPayload() }))
       });
       const resData = await response.json();
       if (resData.success) {
@@ -145,7 +147,7 @@ export default function DeletedPlayersTab({ adminUser }) {
       const response = await fetch('/api/admin/deleted-players', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ purgeAll: true, ...staffPayload() })
+        body: JSON.stringify(withSessionAuthBody({ purgeAll: true, ...staffPayload() }))
       });
       const resData = await response.json();
       if (resData.success) {

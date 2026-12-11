@@ -22,6 +22,64 @@ export function pickCredentialRevision(record) {
   return String(record?.credentialRevision || record?.staffSessionEpoch || '').trim();
 }
 
+export function readPlayerSessionRecord() {
+  try {
+    const raw = localStorage.getItem('winning_heaven_session');
+    if (!raw || raw === 'null') return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function readDistributorSessionRecord() {
+  try {
+    const raw = localStorage.getItem('winning_heaven_distributor_session');
+    if (!raw || raw === 'null') return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function readActiveSessionRecord() {
+  return (
+    readAdminSessionRecord() ||
+    readDistributorSessionRecord() ||
+    readPlayerSessionRecord()
+  );
+}
+
+/** Attach signed session params for protected /api routes */
+export function appendSessionAuthToUrl(url) {
+  if (!url || typeof url !== 'string' || !url.startsWith('/api/')) return url;
+  if (typeof window === 'undefined') return url;
+
+  try {
+    const session = readActiveSessionRecord();
+    if (!session?.email || !session?.staffToken) return url;
+
+    const base = window.location.origin;
+    const u = new URL(url, base);
+    if (!u.searchParams.get('adminEmail')) {
+      u.searchParams.set('adminEmail', session.email);
+    }
+    if (!u.searchParams.get('staffToken')) {
+      u.searchParams.set('staffToken', session.staffToken);
+    }
+    if (session.role && !u.searchParams.get('adminRole')) {
+      u.searchParams.set('adminRole', session.role);
+    }
+    const distId = session.distributorId || session.id;
+    if (distId && !u.searchParams.get('adminDistributorId')) {
+      u.searchParams.set('adminDistributorId', distId);
+    }
+    return `${u.pathname}${u.search}`;
+  } catch {
+    return url;
+  }
+}
+
 export function readAdminSessionRecord() {
   try {
     const raw = localStorage.getItem('winning_heaven_admin_session');

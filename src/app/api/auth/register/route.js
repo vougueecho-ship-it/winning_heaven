@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { getDb } from '../../../../lib/mongodb';
 import { isDeviceBlocked, trackDeviceSession } from '../../../../lib/deviceBlock';
 import crypto from 'crypto';
+import { hashPassword } from '../../../../lib/passwordAuth';
+import { enrichSessionPayload } from '../../../../lib/sessionTokens';
 
 // Generate a short unique alphanumeric referral code
 function generateReferralCode() {
@@ -180,7 +182,7 @@ export async function POST(req) {
     const newUser = {
       name: name.trim(),
       email: email.toLowerCase().trim(),
-      password, // Stored as-is to preserve local credentials migration compatibility
+      password: hashPassword(password),
       role: role || 'user',
       coins: 100,
       referralCode,
@@ -221,10 +223,21 @@ export async function POST(req) {
       deviceModel
     }).catch((e) => console.warn('trackDeviceSession on register:', e?.message || e));
 
+    const user = await enrichSessionPayload(db, {
+      name: newUser.name,
+      email: newUser.email,
+      role: newUser.role,
+      coins: newUser.coins,
+      referralCode: newUser.referralCode,
+      isSubscribed: false,
+      distributorId: newUser.distributorId || '',
+      allowedGameIds: newUser.allowedGameIds || []
+    });
+
     return NextResponse.json({
       success: true,
       message: 'Account successfully registered!',
-      user: { name: newUser.name, email: newUser.email, role: newUser.role, coins: newUser.coins, referralCode: newUser.referralCode, isSubscribed: false }
+      user
     });
   } catch (err) {
     console.error('Registration API Error:', err);
@@ -261,7 +274,7 @@ export async function PUT(req) {
 
     await usersCollection.updateOne(
       { email: cleanEmail },
-      { $set: { password: newPassword.trim() } }
+      { $set: { password: hashPassword(newPassword.trim()) } }
     );
 
     return NextResponse.json({

@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '../../../../../lib/mongodb';
+import { findAndVerifyDocPassword, upgradeDocPasswordHashIfNeeded } from '../../../../../lib/loginCredentials';
+import { enrichSessionPayload } from '../../../../../lib/sessionTokens';
 
 export async function POST(req) {
   try {
@@ -12,29 +14,31 @@ export async function POST(req) {
     const db = await getDb();
     const agentsCollection = db.collection('agents');
 
-    const agent = await agentsCollection.findOne({ email: email.toLowerCase().trim() });
+    const cleanEmail = email.toLowerCase().trim();
+    const agent = await findAndVerifyDocPassword(agentsCollection, cleanEmail, password);
     if (!agent) {
       return NextResponse.json({ success: false, message: 'Invalid email or password.' }, { status: 401 });
     }
 
-    if (agent.password !== password.trim()) {
-      return NextResponse.json({ success: false, message: 'Invalid email or password.' }, { status: 401 });
-    }
+    await upgradeDocPasswordHashIfNeeded(agentsCollection, agent, password);
+
+    const agentPayload = await enrichSessionPayload(db, {
+      id: agent.id,
+      name: agent.name,
+      email: agent.email,
+      role: 'agent',
+      agentCode: agent.agentCode,
+      commissionRate: agent.commissionRate || 0,
+      accountType: agent.accountType || (agent.agentCode?.startsWith('SUB') ? 'sub-distributor' : 'agent'),
+      displayRole: agent.role || (agent.agentCode?.startsWith('SUB') ? 'Sub-Distributor' : 'Agent'),
+      status: agent.status || 'ACTIVE',
+      parentAgentCode: agent.parentAgentCode || ''
+    });
 
     return NextResponse.json({
       success: true,
       message: 'Agent authenticated successfully!',
-      agent: {
-        id: agent.id,
-        name: agent.name,
-        email: agent.email,
-        agentCode: agent.agentCode,
-        commissionRate: agent.commissionRate || 0,
-        accountType: agent.accountType || (agent.agentCode?.startsWith('SUB') ? 'sub-distributor' : 'agent'),
-        role: agent.role || (agent.agentCode?.startsWith('SUB') ? 'Sub-Distributor' : 'Agent'),
-        status: agent.status || 'ACTIVE',
-        parentAgentCode: agent.parentAgentCode || ''
-      }
+      agent: agentPayload
     });
   } catch (err) {
     console.error('Agent Login API Error:', err);

@@ -6,16 +6,27 @@ import { invalidateTypeBDistributorCache } from '../../../lib/typeBDistributors'
 import { jsonOk } from '../../../lib/apiResponse';
 import { purgeAccountAccess, revokeSession } from '../../../lib/sessionRevoke';
 import { restoreDistributorFromArchive } from '../../../lib/restoreDistributor';
+import {
+  authFailureResponse,
+  readStaffAuthFromBody,
+  readStaffAuthFromSearchParams,
+  requireStaffPortalAccess
+} from '../../../lib/staffApiAuth';
+import { hashPassword } from '../../../lib/passwordAuth';
 
 // GET list of distributors (with dynamic statistics)
-export async function GET() {
+export async function GET(req) {
   try {
+    const { searchParams } = new URL(req.url);
+    const auth = readStaffAuthFromSearchParams(searchParams);
+    const db = await getDb();
+    const access = await requireStaffPortalAccess(db, auth, { superAdminOnly: true });
+    if (!access.ok) return authFailureResponse(access);
+
     const cached = cache.get('distributors_enriched');
     if (cached) {
       return jsonOk({ success: true, distributors: cached }, { cacheSeconds: 45 });
     }
-
-    const db = await getDb();
     const distributors = await db.collection('distributors').find({}, {
       projection: { password: 0 }
     }).toArray();
@@ -33,13 +44,17 @@ export async function GET() {
 // POST create a new distributor
 export async function POST(req) {
   try {
-    const { name, email, password, type, commissionRate, websiteCommissionRate } = await req.json();
+    const body = await req.json();
+    const auth = readStaffAuthFromBody(body);
+    const db = await getDb();
+    const access = await requireStaffPortalAccess(db, auth, { superAdminOnly: true });
+    if (!access.ok) return authFailureResponse(access);
+
+    const { name, email, password, type, commissionRate, websiteCommissionRate } = body;
 
     if (!name || !email || !password || !type) {
       return NextResponse.json({ success: false, message: 'Missing required distributor fields.' }, { status: 400 });
     }
-
-    const db = await getDb();
     const distributorsCollection = db.collection('distributors');
 
     const cleanEmail = email.toLowerCase().trim();
@@ -56,7 +71,7 @@ export async function POST(req) {
     if (archived) {
       const restoreResult = await restoreDistributorFromArchive(db, archived, {
         name: name.trim(),
-        password: password.trim(),
+        password: hashPassword(password.trim()),
         type,
         commissionRate,
         websiteCommissionRate
@@ -79,7 +94,7 @@ export async function POST(req) {
       id,
       name: name.trim(),
       email: email.toLowerCase().trim(),
-      password: password.trim(),
+      password: hashPassword(password.trim()),
       role: 'distributor',
       type: type,
       commissionRate: parseFloat(commissionRate || 0),

@@ -2,7 +2,11 @@ import { NextResponse } from 'next/server';
 import { getDb } from '../../../lib/mongodb';
 import { publishAdminEvent } from '../../../lib/adminEvents';
 import { notifyUserAsync } from '../../../lib/userAlertService';
-import { hasStaffRole } from '../../../lib/apiStaffAuth';
+import {
+  authFailureResponse,
+  readStaffAuthFromSearchParams,
+  requireStaffOrSelfAccess
+} from '../../../lib/staffApiAuth';
 
 async function markMatchingRequestsReady(db, cleanEmail, cleanTitle, username, password, processedBy) {
   const titleRegex = new RegExp(`^${cleanTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
@@ -29,18 +33,15 @@ export async function GET(req) {
   try {
     const { searchParams } = new URL(req.url);
     const email = (searchParams.get('email') || searchParams.get('userEmail') || '').toLowerCase().trim();
-    const adminRole = searchParams.get('adminRole') || '';
-    const viewerEmail = (searchParams.get('viewerEmail') || '').toLowerCase().trim();
+    const auth = readStaffAuthFromSearchParams(searchParams);
 
     if (!email) {
       return NextResponse.json({ success: false, message: 'Access denied.' }, { status: 403 });
     }
 
-    if (!hasStaffRole(adminRole) && viewerEmail !== email) {
-      return NextResponse.json({ success: false, message: 'Access denied.' }, { status: 403 });
-    }
-
     const db = await getDb();
+    const access = await requireStaffOrSelfAccess(db, auth, email);
+    if (!access.ok) return authFailureResponse(access);
     const gameAccountsCollection = db.collection('gameAccounts');
 
     const query = { userEmail: email };

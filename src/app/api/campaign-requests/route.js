@@ -3,6 +3,12 @@ import { getDb } from '../../../lib/mongodb';
 import { cache } from '../../../lib/cache';
 import { notifyStaffAsync } from '../../../lib/pushNotifications';
 import { notifyUserAsync } from '../../../lib/userAlertService';
+import {
+  authFailureResponse,
+  readStaffAuthFromSearchParams,
+  requireStaffOrSelfAccess,
+  requireStaffPortalAccess
+} from '../../../lib/staffApiAuth';
 
 async function getAdBudgetLimit(db) {
   const settings = await db.collection('settings').findOne({ id: 'global_settings' });
@@ -16,6 +22,7 @@ export async function GET(req) {
     const agentEmail = searchParams.get('agentEmail');
 
     const db = await getDb();
+    const auth = readStaffAuthFromSearchParams(searchParams);
     const campaignsCollection = db.collection('campaignRequests');
 
     let query = {};
@@ -30,7 +37,18 @@ export async function GET(req) {
       if (!one) {
         return NextResponse.json({ success: false, message: 'Campaign not found.' }, { status: 404 });
       }
+      const owner = String(one.agentEmail || '').toLowerCase().trim();
+      const access = await requireStaffOrSelfAccess(db, auth, owner);
+      if (!access.ok) return authFailureResponse(access);
       return NextResponse.json({ success: true, campaign: one });
+    }
+
+    if (agentEmail) {
+      const access = await requireStaffOrSelfAccess(db, auth, agentEmail);
+      if (!access.ok) return authFailureResponse(access);
+    } else {
+      const access = await requireStaffPortalAccess(db, auth, { superAdminOnly: true });
+      if (!access.ok) return authFailureResponse(access);
     }
 
     // List: never ship base64 paymentProof (inspect loads via ?id=)

@@ -4,7 +4,13 @@ import { cache } from '../../../lib/cache';
 import { isCoinsAdminRole } from '../../../lib/staffGameAccess';
 import { purgeAccountAccess } from '../../../lib/sessionRevoke';
 import { notifyUserAsync } from '../../../lib/userAlertService';
-import { hasStaffRole } from '../../../lib/apiStaffAuth';
+import {
+  authFailureResponse,
+  readStaffAuthFromSearchParams,
+  requireStaffOrSelfAccess,
+  requireStaffPortalAccess
+} from '../../../lib/staffApiAuth';
+import { hashPassword } from '../../../lib/passwordAuth';
 
 // GET users (Admin listing, or referrals query)
 export async function GET(req) {
@@ -16,12 +22,16 @@ export async function GET(req) {
     const page = parseInt(searchParams.get('page') || '1', 10);
     const limit = parseInt(searchParams.get('limit') || '25', 10);
 
+    const auth = readStaffAuthFromSearchParams(searchParams);
     const db = await getDb();
     const usersCollection = db.collection('users');
 
     if (referredBy) {
-      const refCodeParam = (searchParams.get('referralCode') || '').trim();
       const emailLower = referredBy.toLowerCase().trim();
+      const refAccess = await requireStaffOrSelfAccess(db, auth, emailLower);
+      if (!refAccess.ok) return authFailureResponse(refAccess);
+
+      const refCodeParam = (searchParams.get('referralCode') || '').trim();
 
       const matchCriteria = [
         { referredBy: emailLower },
@@ -49,9 +59,8 @@ export async function GET(req) {
       return NextResponse.json({ success: true, referrals });
     }
 
-    if (!hasStaffRole(adminRole)) {
-      return NextResponse.json({ success: false, message: 'Access denied.' }, { status: 403 });
-    }
+    const access = await requireStaffPortalAccess(db, auth);
+    if (!access.ok) return authFailureResponse(access);
 
     const segment = searchParams.get('segment');
 
@@ -191,7 +200,7 @@ export async function PUT(req) {
       updateFields.name = name;
     }
     if (password !== undefined) {
-      updateFields.password = password;
+      updateFields.password = hashPassword(password);
     }
     if (status !== undefined) {
       updateFields.status = status;

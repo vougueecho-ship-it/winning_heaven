@@ -45,6 +45,7 @@ yarn-error.log*
 
 # db backups
 /db-backups/
+/db-backup/
 
 # scratch/temp scripts
 /scratch/

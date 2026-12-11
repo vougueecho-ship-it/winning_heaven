@@ -18,27 +18,29 @@ import {
   playerNeedsGameCredentials
 } from '../../../lib/credentialsAccountRequest';
 import { loadMergedFrontendSettingsForEmail } from '../../../lib/playerFrontendSettings';
-import { hasStaffRole } from '../../../lib/apiStaffAuth';
+import {
+  authFailureResponse,
+  readStaffAuthFromSearchParams,
+  requireStaffOrSelfAccess,
+  requireStaffPortalAccess
+} from '../../../lib/staffApiAuth';
 
 // GET transactions (supports filtering by email for users, or returning all for admins)
 export async function GET(req) {
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
-    
+    const auth = readStaffAuthFromSearchParams(searchParams);
+    const db = await getDb();
+
     if (id) {
-      const db = await getDb();
       const tx = await db.collection('transactions').findOne({ id });
       if (!tx) {
         return NextResponse.json({ success: false, message: 'Transaction not found.' }, { status: 404 });
       }
-      const adminRole = searchParams.get('adminRole') || '';
-      const userEmailParam = searchParams.get('email') || '';
-      const callerEmail = userEmailParam.toLowerCase().trim();
       const txEmail = (tx.userEmail || '').toLowerCase().trim();
-      if (!hasStaffRole(adminRole) && callerEmail !== txEmail) {
-        return NextResponse.json({ success: false, message: 'Access denied.' }, { status: 403 });
-      }
+      const access = await requireStaffOrSelfAccess(db, auth, txEmail);
+      if (!access.ok) return authFailureResponse(access);
       return NextResponse.json({ success: true, transaction: tx });
     }
 
@@ -48,9 +50,14 @@ export async function GET(req) {
     const search = searchParams.get('search') || '';
     const page = parseInt(searchParams.get('page') || '1', 10);
     const limit = parseInt(searchParams.get('limit') || '25', 10);
-    const adminRole = searchParams.get('adminRole') || '';
+    if (email) {
+      const access = await requireStaffOrSelfAccess(db, auth, email);
+      if (!access.ok) return authFailureResponse(access);
+    } else {
+      const access = await requireStaffPortalAccess(db, auth);
+      if (!access.ok) return authFailureResponse(access);
+    }
 
-    const db = await getDb();
     const transactionsCollection = db.collection('transactions');
 
     let query = {};

@@ -7,6 +7,12 @@ import { typeBExclusionFilter } from '../../../lib/typeBDistributors';
 import { publishAdminEvent } from '../../../lib/adminEvents';
 import { notifyStaffAndDistributorAsync } from '../../../lib/pushNotifications';
 import { notifyUserAsync } from '../../../lib/userAlertService';
+import {
+  authFailureResponse,
+  readStaffAuthFromSearchParams,
+  requireStaffOrSelfAccess,
+  requireStaffPortalAccess
+} from '../../../lib/staffApiAuth';
 
 // GET all coins notifications (supports filtering by email for users, or returning all for admins)
 export async function GET(req) {
@@ -18,6 +24,15 @@ export async function GET(req) {
     const limit = parseInt(searchParams.get('limit') || '25', 10);
 
     const db = await getDb();
+    const auth = readStaffAuthFromSearchParams(searchParams);
+    if (email) {
+      const access = await requireStaffOrSelfAccess(db, auth, email);
+      if (!access.ok) return authFailureResponse(access);
+    } else {
+      const access = await requireStaffPortalAccess(db, auth);
+      if (!access.ok) return authFailureResponse(access);
+    }
+
     const notificationsCollection = db.collection('coinsNotifications');
     
     let query = {};

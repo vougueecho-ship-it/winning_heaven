@@ -1,16 +1,18 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '../../../../lib/mongodb';
-import { getEffectiveStaffSessionEpoch } from '../../../../lib/staffSessionEpoch';
 import { healOrphanedDistributorPlayer } from '../../../../lib/orphanDistributorPlayer';
 import { isDeviceBlocked, trackDeviceSession } from '../../../../lib/deviceBlock';
 import {
   envAdminLoginConfigured,
-  getAdminCredentialRevision,
   getAdminDisplayName,
   getAdminEmail,
-  getAdminPassword,
-  userHasStaffPortalRole
+  getAdminPassword
 } from '../../../../lib/adminEnv';
+import { enrichSessionPayload } from '../../../../lib/sessionTokens';
+import {
+  findAndVerifyUserPassword,
+  upgradeUserPasswordHashIfNeeded
+} from '../../../../lib/loginCredentials';
 
 export async function POST(req) {
   try {
@@ -33,21 +35,20 @@ export async function POST(req) {
       if (inputEmail === envAdminEmail) {
         if (password === envAdminPassword) {
           const dbForEpoch = await getDb();
-          const credentialRevision = await getEffectiveStaffSessionEpoch(dbForEpoch);
+          const user = await enrichSessionPayload(dbForEpoch, {
+            name: getAdminDisplayName(),
+            email: envAdminEmail,
+            role: 'admin',
+            coins: 0,
+            referralCode: '',
+            isSubscribed: false,
+            distributorId: '',
+            allowedGameIds: []
+          });
           return NextResponse.json({
             success: true,
             message: 'Login successful!',
-            user: {
-              name: getAdminDisplayName(),
-              email: envAdminEmail,
-              role: 'admin',
-              coins: 0,
-              referralCode: '',
-              isSubscribed: false,
-              distributorId: '',
-              allowedGameIds: [],
-              credentialRevision
-            }
+            user
           });
         }
         return NextResponse.json(
@@ -69,10 +70,7 @@ export async function POST(req) {
 
     const usersCollection = db.collection('users');
 
-    const matchedUser = await usersCollection.findOne({
-      email: inputEmail,
-      password: password
-    });
+    const matchedUser = await findAndVerifyUserPassword(usersCollection, inputEmail, password);
 
     if (!matchedUser) {
       return NextResponse.json(
@@ -123,6 +121,8 @@ export async function POST(req) {
       );
     }
 
+    await upgradeUserPasswordHashIfNeeded(usersCollection, matchedUser, password);
+
     // Deleted distributor → player stays, but game accounts reset so they can re-request.
     const user = await healOrphanedDistributorPlayer(db, matchedUser);
 
@@ -144,7 +144,7 @@ export async function POST(req) {
       deviceModel
     }).catch((e) => console.warn('trackDeviceSession on login:', e?.message || e));
 
-    const userPayload = {
+    const userPayload = await enrichSessionPayload(db, {
       name: user.name,
       email: user.email,
       role: user.role,
@@ -153,10 +153,7 @@ export async function POST(req) {
       isSubscribed: user.isSubscribed || false,
       distributorId: user.distributorId || '',
       allowedGameIds: user.allowedGameIds || []
-    };
-    if (userHasStaffPortalRole(user.role)) {
-      userPayload.credentialRevision = await getEffectiveStaffSessionEpoch(db);
-    }
+    });
 
     return NextResponse.json({
       success: true,

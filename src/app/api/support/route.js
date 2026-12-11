@@ -7,8 +7,12 @@ import { publishAdminEvent } from '../../../lib/adminEvents';
 import { hqSupportListMatch, resolveSupportDistributor } from '../../../lib/supportDistributor';
 import { emailsBelongingToDistributors } from '../../../lib/resolvePlayerDistributor';
 import { isDeviceBlocked, trackDeviceSession } from '../../../lib/deviceBlock';
-import { hasStaffRole } from '../../../lib/apiStaffAuth';
-
+import {
+  authFailureResponse,
+  readStaffAuthFromSearchParams,
+  requireStaffOrSelfAccess,
+  requireStaffPortalAccess
+} from '../../../lib/staffApiAuth';
 // GET support chat messages
 export async function GET(req) {
   try {
@@ -21,12 +25,22 @@ export async function GET(req) {
     const db = await getDb();
     const supportCollection = db.collection('supportMessages');
 
+    const auth = readStaffAuthFromSearchParams(searchParams);
+
     // Lazy image load — keeps chat thread JSON tiny (base64 proofs stay in DB).
     if (attachmentId) {
       const msg = await supportCollection.findOne(
         { id: String(attachmentId) },
-        { projection: { attachment: 1 } }
+        { projection: { attachment: 1, userEmail: 1 } }
       );
+      if (!msg) {
+        return new NextResponse('Not found', { status: 404 });
+      }
+      const ownerEmail = String(msg.userEmail || '').toLowerCase().trim();
+      const attachAccess = await requireStaffOrSelfAccess(db, auth, ownerEmail);
+      if (!attachAccess.ok) {
+        return new NextResponse('Forbidden', { status: 403 });
+      }
       const dataUrl = typeof msg?.attachment === 'string' ? msg.attachment : '';
       if (!dataUrl) {
         return new NextResponse('Not found', { status: 404 });
@@ -52,8 +66,6 @@ export async function GET(req) {
       // HQ inbox: only platform players (no distributor office on account)
       baseQuery = hqSupportListMatch();
     }
-
-    const adminRole = searchParams.get('adminRole') || '';
 
     if (email) {
       // Return conversation history for a specific player (text first — no inline base64)
@@ -109,12 +121,9 @@ export async function GET(req) {
         .toArray();
       const messages = newestFirst.reverse();
 
-      const viewerEmail = (searchParams.get('viewerEmail') || searchParams.get('senderEmail') || '').toLowerCase().trim();
+      const threadAccess = await requireStaffOrSelfAccess(db, auth, emailKey);
+      if (!threadAccess.ok) return authFailureResponse(threadAccess);
       const viewerRole = (searchParams.get('viewerRole') || searchParams.get('role') || '').toLowerCase().trim();
-      const staffViewer = hasStaffRole(adminRole) || hasStaffRole(viewerRole);
-      if (!staffViewer && viewerEmail !== emailKey) {
-        return NextResponse.json({ success: false, message: 'Access denied.' }, { status: 403 });
-      }
       const clientIp = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || '';
 
       // Check device block status specifically for the player (emailKey)
@@ -231,9 +240,8 @@ export async function GET(req) {
       });
     }
 
-    if (!hasStaffRole(adminRole)) {
-      return NextResponse.json({ success: false, message: 'Access denied.' }, { status: 403 });
-    }
+    const listAccess = await requireStaffPortalAccess(db, auth);
+    if (!listAccess.ok) return authFailureResponse(listAccess);
 
     // Admin / distributor conversation list — group by player so unread chats
     // are never dropped just because other threads filled a raw message limit.

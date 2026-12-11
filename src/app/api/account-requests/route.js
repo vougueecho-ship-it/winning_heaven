@@ -9,6 +9,12 @@ import { getTypeBDistributorIds, typeBExclusionFilter } from '../../../lib/typeB
 import { healOrphanedDistributorPlayer } from '../../../lib/orphanDistributorPlayer';
 import { isDeviceBlocked } from '../../../lib/deviceBlock';
 import { excludeAwaitingCoinsApprovalFilter } from '../../../lib/credentialsAccountRequest';
+import {
+  authFailureResponse,
+  readStaffAuthFromSearchParams,
+  requireStaffOrSelfAccess,
+  requireStaffPortalAccess
+} from '../../../lib/staffApiAuth';
 
 // GET requests (supports filtering by email for users, or returning all for admins)
 export async function GET(req) {
@@ -22,10 +28,19 @@ export async function GET(req) {
 
     const db = await getDb();
     const requestsCollection = db.collection('accountRequests');
+    const auth = readStaffAuthFromSearchParams(searchParams);
 
     const adminRole = searchParams.get('adminRole');
     const adminDistributorId = searchParams.get('adminDistributorId');
     const adminEmail = searchParams.get('adminEmail');
+
+    if (email) {
+      const selfAccess = await requireStaffOrSelfAccess(db, auth, email);
+      if (!selfAccess.ok) return authFailureResponse(selfAccess);
+    } else {
+      const staffAccess = await requireStaffPortalAccess(db, auth);
+      if (!staffAccess.ok) return authFailureResponse(staffAccess);
+    }
 
     // 1. FAST PATH: No Search Active
     // Show PENDING requests on top + all created game accounts (READY), including

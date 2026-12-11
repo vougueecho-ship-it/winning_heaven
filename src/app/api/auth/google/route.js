@@ -3,6 +3,7 @@ import { getDb } from '../../../../lib/mongodb';
 import { healOrphanedDistributorPlayer } from '../../../../lib/orphanDistributorPlayer';
 import { isDeviceBlocked, trackDeviceSession } from '../../../../lib/deviceBlock';
 import { clearSessionRevoke } from '../../../../lib/sessionRevoke';
+import { enrichSessionPayload } from '../../../../lib/sessionTokens';
 import crypto from 'crypto';
 
 function generateReferralCode() {
@@ -172,20 +173,22 @@ export async function POST(req) {
       deviceModel
     }).catch((e) => console.warn('trackDeviceSession on google auth:', e?.message || e));
 
+    const user = await enrichSessionPayload(db, {
+      name: matchedUser.name,
+      email: matchedUser.email,
+      role: matchedUser.role,
+      coins: matchedUser.coins || 0,
+      referralCode: matchedUser.referralCode || '',
+      isSubscribed: matchedUser.isSubscribed || false,
+      distributorId: matchedUser.distributorId || '',
+      allowedGameIds: matchedUser.allowedGameIds || []
+    });
+
     return NextResponse.json({
       success: true,
       message: isNewUser ? 'Google registration successful!' : 'Google login successful!',
       isNewUser,
-      user: {
-        name: matchedUser.name,
-        email: matchedUser.email,
-        role: matchedUser.role,
-        coins: matchedUser.coins || 0,
-        referralCode: matchedUser.referralCode || '',
-        isSubscribed: matchedUser.isSubscribed || false,
-        distributorId: matchedUser.distributorId || '',
-        allowedGameIds: matchedUser.allowedGameIds || []
-      }
+      user
     });
   } catch (err) {
     console.error('Google Auth API Error:', err);

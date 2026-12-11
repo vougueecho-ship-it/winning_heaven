@@ -4,16 +4,27 @@ import { cache } from '../../../lib/cache';
 import { enrichAgentsWithStats } from '../../../lib/entityStats';
 import { jsonOk } from '../../../lib/apiResponse';
 import { purgeAccountAccess } from '../../../lib/sessionRevoke';
+import {
+  authFailureResponse,
+  readStaffAuthFromBody,
+  readStaffAuthFromSearchParams,
+  requireStaffPortalAccess
+} from '../../../lib/staffApiAuth';
+import { hashPassword } from '../../../lib/passwordAuth';
 
 // GET all agents with dynamic statistics
-export async function GET() {
+export async function GET(req) {
   try {
+    const { searchParams } = new URL(req.url);
+    const auth = readStaffAuthFromSearchParams(searchParams);
+    const db = await getDb();
+    const access = await requireStaffPortalAccess(db, auth, { superAdminOnly: true });
+    if (!access.ok) return authFailureResponse(access);
+
     const cached = cache.get('agents_enriched');
     if (cached) {
       return jsonOk({ success: true, agents: cached }, { cacheSeconds: 45 });
     }
-
-    const db = await getDb();
     const agents = await db.collection('agents').find({}, {
       projection: { password: 0 }
     }).toArray();
@@ -31,7 +42,13 @@ export async function GET() {
 // POST create a new agent
 export async function POST(req) {
   try {
-    const { name, email, password, commissionRate, agentCode, parentAgentCode, accountType, status } = await req.json();
+    const body = await req.json();
+    const auth = readStaffAuthFromBody(body);
+    const db = await getDb();
+    const access = await requireStaffPortalAccess(db, auth, { superAdminOnly: true });
+    if (!access.ok) return authFailureResponse(access);
+
+    const { name, email, password, commissionRate, agentCode, parentAgentCode, accountType, status } = body;
 
     if (!name || !email || !password) {
       return NextResponse.json({ success: false, message: 'Name, email, and password are required.' }, { status: 400 });
@@ -41,7 +58,6 @@ export async function POST(req) {
       return NextResponse.json({ success: false, message: 'Password must be at least 8 characters.' }, { status: 400 });
     }
 
-    const db = await getDb();
     const agentsCollection = db.collection('agents');
 
     const existing = await agentsCollection.findOne({ email: email.toLowerCase().trim() });
@@ -69,7 +85,7 @@ export async function POST(req) {
       id: 'agent_' + Math.random().toString(36).substring(2, 7),
       name: name.trim(),
       email: email.toLowerCase().trim(),
-      password: password.trim(),
+      password: hashPassword(password.trim()),
       agentCode: finalCode,
       accountType: isSubDistributor ? 'sub-distributor' : 'agent',
       role: isSubDistributor ? 'Sub-Distributor' : 'Agent',

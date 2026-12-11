@@ -1,11 +1,21 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '../../../../../lib/mongodb';
+import {
+  authFailureResponse,
+  readStaffAuthFromSearchParams,
+  requireStaffPortalAccess
+} from '../../../../../lib/staffApiAuth';
 
 export async function GET(req) {
   try {
     const { searchParams } = new URL(req.url);
     const dateParam = searchParams.get('date'); // Expected format: YYYY-MM-DD
     const adminDistributorId = searchParams.get('adminDistributorId') || '';
+    const auth = readStaffAuthFromSearchParams(searchParams);
+
+    const db = await getDb();
+    const access = await requireStaffPortalAccess(db, auth);
+    if (!access.ok) return authFailureResponse(access);
 
     if (!dateParam) {
       return NextResponse.json({ success: false, message: 'Date parameter is required.' }, { status: 400 });
@@ -25,8 +35,6 @@ export async function GET(req) {
     const looseEnd = new Date(targetDate);
     looseEnd.setDate(looseEnd.getDate() + 1);
     looseEnd.setHours(23, 59, 59, 999);
-
-    const db = await getDb();
 
     const matchQuery = {
           status: 'SUCCESS',

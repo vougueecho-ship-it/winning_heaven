@@ -5,6 +5,11 @@ import { applyStaffGameFilter } from '../../../../lib/staffGameAccess';
 import { typeBExclusionFilter } from '../../../../lib/typeBDistributors';
 import { distributorSupportUnreadQuery, hqSupportListMatch } from '../../../../lib/supportDistributor';
 import { jsonOk } from '../../../../lib/apiResponse';
+import {
+  authFailureResponse,
+  readStaffAuthFromSearchParams,
+  requireStaffPortalAccess
+} from '../../../../lib/staffApiAuth';
 
 async function aggregateFinancialTotals(db, baseQuery) {
   const startOfToday = new Date();
@@ -80,14 +85,17 @@ export async function GET(req) {
     const adminRole = searchParams.get('adminRole');
     const adminDistributorId = searchParams.get('adminDistributorId');
     const adminEmail = searchParams.get('adminEmail');
+    const auth = readStaffAuthFromSearchParams(searchParams);
+
+    const db = await getDb();
+    const access = await requireStaffPortalAccess(db, auth);
+    if (!access.ok) return authFailureResponse(access);
 
     const cacheKey = `admin_stats_${adminRole || 'anon'}_${adminDistributorId || 'global'}_${adminEmail || 'all'}`;
     const cachedStats = cache.get(cacheKey);
     if (cachedStats) {
       return jsonOk({ success: true, stats: cachedStats }, { cacheSeconds: 0 });
     }
-
-    const db = await getDb();
 
     let baseQuery = {};
     if (adminDistributorId) {

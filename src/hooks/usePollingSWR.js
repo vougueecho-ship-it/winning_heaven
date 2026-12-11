@@ -2,8 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import useSWR from 'swr';
+import { appendSessionAuthToUrl } from '../lib/staffSessionClient';
 
-const fetcher = (...args) => fetch(...args).then((res) => res.json());
+const fetcher = (key) => {
+  const url = typeof key === 'string' ? appendSessionAuthToUrl(key) : key;
+  return fetch(url, { cache: 'no-store' }).then((res) => res.json());
+};
 
 export default function usePollingSWR(key, intervalMs, options = {}) {
   const [visible, setVisible] = useState(true);
