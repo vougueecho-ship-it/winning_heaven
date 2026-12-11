@@ -854,7 +854,7 @@ export default function AdminPage({ portalName, forcedRole }) {
                   }} />
                   <input
                     type="email"
-                    placeholder={getPublicAdminEmail() || 'you@yourdomain.com'}
+                    placeholder="Staff email address"
                     value={adminEmail}
                     onChange={(e) => { setAdminEmail(e.target.value); setLoginError(''); }}
                     required
