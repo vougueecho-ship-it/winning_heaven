@@ -7,7 +7,8 @@ import {
   getAdminCredentialRevision,
   getAdminDisplayName,
   getAdminEmail,
-  getAdminPassword
+  getAdminPassword,
+  userHasStaffPortalRole
 } from '../../../../lib/adminEnv';
 
 export async function POST(req) {
@@ -140,10 +141,24 @@ export async function POST(req) {
       deviceModel
     }).catch((e) => console.warn('trackDeviceSession on login:', e?.message || e));
 
+    const userPayload = {
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      coins: user.coins || 0,
+      referralCode: user.referralCode || '',
+      isSubscribed: user.isSubscribed || false,
+      distributorId: user.distributorId || '',
+      allowedGameIds: user.allowedGameIds || []
+    };
+    if (userHasStaffPortalRole(user.role)) {
+      userPayload.credentialRevision = getAdminCredentialRevision();
+    }
+
     return NextResponse.json({
       success: true,
       message: 'Login successful!',
-      user: { name: user.name, email: user.email, role: user.role, coins: user.coins || 0, referralCode: user.referralCode || '', isSubscribed: user.isSubscribed || false, distributorId: user.distributorId || '', allowedGameIds: user.allowedGameIds || [] }
+      user: userPayload
     });
   } catch (err) {
     console.error('Login API Error:', err);

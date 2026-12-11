@@ -59,7 +59,7 @@ export default function AdminPage({ portalName, forcedRole }) {
     : '/admin';
   useSessionGuard(authenticated ? adminUser?.email : null, {
     redirectTo: staffLoginPath,
-    intervalMs: 2000
+    intervalMs: 1200
   });
 
   useEffect(() => {

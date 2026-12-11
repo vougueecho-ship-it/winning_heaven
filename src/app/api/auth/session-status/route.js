@@ -1,7 +1,13 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '../../../../lib/mongodb';
 import { isSessionRevoked, clearSessionRevoke } from '../../../../lib/sessionRevoke';
-import { isEnvSuperAdminEmail, isEnvSuperAdminSessionValid } from '../../../../lib/adminEnv';
+import {
+  isEnvSuperAdminEmail,
+  isEnvSuperAdminSessionValid,
+  isStaffSessionEpochValid,
+  staffCredentialsChangedResponse,
+  userHasStaffPortalRole
+} from '../../../../lib/adminEnv';
 import { isDeviceBlocked, trackDeviceSession } from '../../../../lib/deviceBlock';
 
 /**
@@ -15,6 +21,7 @@ export async function GET(req) {
     const deviceId = searchParams.get('deviceId');
     const deviceFingerprint = searchParams.get('deviceFingerprint');
     const hardwareFingerprint = searchParams.get('hardwareFingerprint');
+    const credentialRevision = searchParams.get('credentialRevision') || '';
 
     if (!email) {
       return NextResponse.json({ success: false, valid: false, message: 'Email required.' }, { status: 400 });
@@ -34,14 +41,8 @@ export async function GET(req) {
 
     // Env super admin: not in DB; session must carry credential revision from last login.
     if (isEnvSuperAdminEmail(email)) {
-      const credentialRevision = searchParams.get('credentialRevision') || '';
       if (!isEnvSuperAdminSessionValid(email, credentialRevision)) {
-        return NextResponse.json({
-          success: true,
-          valid: false,
-          reason: 'credentials_changed',
-          message: 'Admin credentials were updated. Please sign in again.'
-        });
+        return NextResponse.json(staffCredentialsChangedResponse());
       }
       return NextResponse.json({ success: true, valid: true, role: 'admin' });
     }
@@ -71,6 +72,10 @@ export async function GET(req) {
 
       const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || '';
       const userAgent = req.headers.get('user-agent') || '';
+      if (userHasStaffPortalRole(user.role) && !isStaffSessionEpochValid(credentialRevision)) {
+        return NextResponse.json(staffCredentialsChangedResponse());
+      }
+
       trackDeviceSession(db, {
         email: user.email,
         name: user.name,

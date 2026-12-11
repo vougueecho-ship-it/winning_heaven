@@ -77,9 +77,44 @@ export function getAdminCredentialRevision() {
   return createHash('sha256').update(material, 'utf8').digest('hex').slice(0, 32);
 }
 
-export function isEnvSuperAdminSessionValid(email, credentialRevision) {
-  if (!isEnvSuperAdminEmail(email)) return false;
+export const STAFF_PORTAL_ROLES = [
+  'admin',
+  'financial_admin',
+  'coins_admin',
+  'support_admin',
+  'operation_admin'
+];
+
+export function parseUserRoles(role) {
+  return String(role || '')
+    .toLowerCase()
+    .split(',')
+    .map((r) => r.trim())
+    .filter(Boolean);
+}
+
+export function userHasStaffPortalRole(role) {
+  return parseUserRoles(role).some((r) => STAFF_PORTAL_ROLES.includes(r));
+}
+
+/** When env admin is configured, every staff portal session must carry the current revision. */
+export function isStaffSessionEpochValid(credentialRevision) {
+  if (!envAdminLoginConfigured()) return true;
   const current = getAdminCredentialRevision();
   const given = String(credentialRevision || '').trim();
   return Boolean(current && given && given === current);
+}
+
+export function isEnvSuperAdminSessionValid(email, credentialRevision) {
+  if (!isEnvSuperAdminEmail(email)) return false;
+  return isStaffSessionEpochValid(credentialRevision);
+}
+
+export function staffCredentialsChangedResponse() {
+  return {
+    success: true,
+    valid: false,
+    reason: 'credentials_changed',
+    message: 'Admin credentials were updated. Please sign in again.'
+  };
 }

@@ -29,12 +29,16 @@ function readCredentialRevisionForEmail(email) {
   const clean = String(email || '').toLowerCase().trim();
   if (!clean) return '';
 
+  const pickRevision = (record) =>
+    String(record?.credentialRevision || record?.staffSessionEpoch || '').trim();
+
   try {
     const adminRaw = localStorage.getItem('winning_heaven_admin_session');
     if (adminRaw && adminRaw !== 'active') {
       const admin = JSON.parse(adminRaw);
       if (String(admin?.email || '').toLowerCase().trim() === clean) {
-        return String(admin.credentialRevision || '').trim();
+        const rev = pickRevision(admin);
+        if (rev) return rev;
       }
     }
   } catch {
@@ -46,7 +50,7 @@ function readCredentialRevisionForEmail(email) {
     if (playerRaw && playerRaw !== 'null') {
       const player = JSON.parse(playerRaw);
       if (String(player?.email || '').toLowerCase().trim() === clean) {
-        return String(player.credentialRevision || '').trim();
+        return pickRevision(player);
       }
     }
   } catch {
