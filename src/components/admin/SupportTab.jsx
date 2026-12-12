@@ -228,7 +228,7 @@ export default function SupportTab({ adminUser }) {
         const distParam = adminUser?.distributorId
           ? `&adminDistributorId=${encodeURIComponent(adminUser.distributorId)}`
           : '';
-        const res = await fetch(
+        const res = await secureFetch(
           `/api/users?search=${encodeURIComponent(q)}&limit=8&page=1&adminRole=${encodeURIComponent(adminUser?.role || '')}${distParam}`,
           { signal: controller.signal }
         );

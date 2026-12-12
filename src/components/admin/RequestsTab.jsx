@@ -6,6 +6,7 @@ import usePollingSWR from '../../hooks/usePollingSWR';
 import { POLL } from '../../lib/pollingConfig';
 import { formatDeviceDateTime } from '../../lib/formatDateTime';
 import { getStaffAuditEmail } from '../../lib/adminEnvPublic';
+import { secureFetch, staffApiJson } from '../../lib/secureFetcher';
 
 let memoryRequestsCache = {};
 
@@ -63,7 +64,7 @@ export default function RequestsTab({ adminUser, onApproveRequest, completedActi
   // Check for existing game account and pre-fill credentials
   useEffect(() => {
     if (selectedPlayerEmail && selectedGameTitle) {
-      fetch(
+      secureFetch(
         `/api/game-accounts?email=${encodeURIComponent(selectedPlayerEmail)}&adminRole=${encodeURIComponent(adminUser?.role || '')}`
       )
         .then(res => res.json())
@@ -140,25 +141,16 @@ export default function RequestsTab({ adminUser, onApproveRequest, completedActi
 
     setIsUpdatingCreds(true);
     try {
-      const response = await fetch('/api/game-accounts', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          gameTitle: selectedGameTitle,
-          userEmail: playerEmail,
-          username: customUsername.trim(),
-          password: customPassword.trim(),
-          markRequestReady: true,
-          processedBy: adminUser?.email || ''
-        })
+      const resData = await staffApiJson('PUT', '/api/game-accounts', {
+        gameTitle: selectedGameTitle,
+        userEmail: playerEmail,
+        username: customUsername.trim(),
+        password: customPassword.trim(),
+        markRequestReady: true,
+        processedBy: adminUser?.email || '',
+        adminEmail: adminUser?.email || ''
       });
-      let resData = {};
-      try {
-        resData = await response.json();
-      } catch {
-        resData = {};
-      }
-      if (response.ok && resData.success) {
+      if (resData.success) {
         alert('Game account successfully created/allotted!');
         setAddAccountModalOpen(false);
         setSelectedPlayerEmail('');
@@ -169,7 +161,7 @@ export default function RequestsTab({ adminUser, onApproveRequest, completedActi
         setIsExistingAccount(false);
         mutate();
       } else {
-        alert(resData.message || `Failed to create/allot game account. (${response.status})`);
+        alert(resData.message || 'Failed to create/allot game account.');
       }
     } catch (err) {
       console.error(err);
@@ -204,7 +196,10 @@ export default function RequestsTab({ adminUser, onApproveRequest, completedActi
     if (addAccountModalOpen) {
       const controller = new AbortController();
       const delayDebounceFn = setTimeout(() => {
-        fetch(`/api/users?limit=50&search=${encodeURIComponent(playerSearchQuery)}&adminDistributorId=${adminUser?.distributorId || ''}`, { signal: controller.signal })
+        secureFetch(
+          `/api/users?limit=50&search=${encodeURIComponent(playerSearchQuery)}&adminRole=${encodeURIComponent(adminUser?.role || '')}&adminDistributorId=${adminUser?.distributorId || ''}`,
+          { signal: controller.signal }
+        )
           .then(res => res.json())
           .then(data => {
             if (data.success) {
@@ -279,20 +274,15 @@ export default function RequestsTab({ adminUser, onApproveRequest, completedActi
 
     setSavingCredsId(reqItem.id);
     try {
-      const response = await fetch('/api/account-requests', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: reqKey,
-          status: 'READY',
-          gameAccountUsername: username,
-          gameAccountPassword: password,
-          processedBy: adminUser?.email || getStaffAuditEmail(),
-          adminEmail: adminUser?.email || ''
-        })
+      const result = await staffApiJson('PUT', '/api/account-requests', {
+        id: reqKey,
+        status: 'READY',
+        gameAccountUsername: username,
+        gameAccountPassword: password,
+        processedBy: adminUser?.email || getStaffAuditEmail(),
+        adminEmail: adminUser?.email || ''
       });
-      const result = await response.json();
-      if (response.ok && result.success) {
+      if (result.success) {
         setCredsInput((prev) => {
           const next = { ...prev };
           delete next[reqKey];
@@ -327,19 +317,14 @@ export default function RequestsTab({ adminUser, onApproveRequest, completedActi
     }
     setIsCancelling(true);
     try {
-      const response = await fetch('/api/account-requests', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: requestToCancel.id,
-          status: 'REJECTED',
-          rejectionReason: trimmedReason || 'Cancelled by admin',
-          processedBy: adminUser?.email || getStaffAuditEmail(),
-          adminEmail: adminUser?.email || ''
-        })
+      const resData = await staffApiJson('PUT', '/api/account-requests', {
+        id: requestToCancel.id,
+        status: 'REJECTED',
+        rejectionReason: trimmedReason || 'Cancelled by admin',
+        processedBy: adminUser?.email || getStaffAuditEmail(),
+        adminEmail: adminUser?.email || ''
       });
-      const resData = await response.json();
-      if (response.ok && resData.success) {
+      if (resData.success) {
         setCancelModalOpen(false);
         setRequestToCancel(null);
         setCancelModalMode('cancel');
@@ -367,10 +352,10 @@ export default function RequestsTab({ adminUser, onApproveRequest, completedActi
       return;
     }
     try {
-      const response = await fetch(`/api/game-accounts?userEmail=${encodeURIComponent(email)}&gameTitle=${encodeURIComponent(gameTitle)}`, {
-        method: 'DELETE'
-      });
-      const resData = await response.json();
+      const resData = await staffApiJson(
+        'DELETE',
+        `/api/game-accounts?userEmail=${encodeURIComponent(email)}&gameTitle=${encodeURIComponent(gameTitle)}`
+      );
       if (resData.success) {
         alert('Game credentials deleted successfully!');
         mutate(); // Refresh the list
