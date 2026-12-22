@@ -1,4 +1,8 @@
+import { createRequire } from 'node:module';
+import path from 'node:path';
 import { countryCodeToFlag, countryDisplayName } from './countryDisplay';
+
+const requireGeoip = createRequire(path.join(process.cwd(), 'package.json'));
 
 export function clientIpFromHeaders(headers) {
   if (!headers) return '';
@@ -22,16 +26,27 @@ export function countryCodeFromHeaders(headers) {
 }
 
 let geoipLite = null;
+let geoipLoadFailed = false;
+
+function loadGeoIpLite() {
+  if (geoipLite || geoipLoadFailed) return geoipLite;
+  try {
+    geoipLite = requireGeoip('geoip-lite');
+  } catch {
+    geoipLoadFailed = true;
+    geoipLite = null;
+  }
+  return geoipLite;
+}
 
 export function lookupCountryFromIp(ip) {
-  const clean = String(ip || '').trim();
+  let clean = String(ip || '').trim();
+  if (clean.startsWith('::ffff:')) clean = clean.slice(7);
   if (!clean || clean === '127.0.0.1' || clean === '::1') return '';
+  const lib = loadGeoIpLite();
+  if (!lib) return '';
   try {
-    if (!geoipLite) {
-      // eslint-disable-next-line global-require
-      geoipLite = require('geoip-lite');
-    }
-    const hit = geoipLite.lookup(clean);
+    const hit = lib.lookup(clean);
     return hit?.country ? String(hit.country).toUpperCase() : '';
   } catch {
     return '';

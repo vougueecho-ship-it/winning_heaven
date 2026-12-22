@@ -5,6 +5,7 @@ const nextConfig = {
   compress: true,
   poweredByHeader: false,
   reactStrictMode: false,
+  serverExternalPackages: ['geoip-lite'],
   images: {
     unoptimized: true,
   },

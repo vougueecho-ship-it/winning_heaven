@@ -9,6 +9,7 @@ import { hqSupportListMatch, resolveSupportDistributor } from '../../../lib/supp
 import { emailsBelongingToDistributors } from '../../../lib/resolvePlayerDistributor';
 import { isDeviceBlocked, trackDeviceSession } from '../../../lib/deviceBlock';
 import { attachLoginMetaFields } from '../../../lib/ipGeo';
+import { buildLatestSessionIpMap, mergeSessionIpIntoUser, normalizeIp } from '../../../lib/playerLoginGeo';
 import {
   authFailureResponse,
   mergeStaffAuth,
@@ -252,7 +253,14 @@ export async function GET(req) {
         blockReason: blockedDeviceDoc?.reason || targetUserDoc?.deviceBlockReason || ''
       };
 
-      const playerGeo = targetUserDoc ? attachLoginMetaFields(targetUserDoc) : null;
+      let userForGeo = targetUserDoc;
+      if (userForGeo) {
+        const sessionIp = normalizeIp(deviceSession?.ip);
+        if (sessionIp && !userForGeo.lastLoginIp && !userForGeo.registrationIp) {
+          userForGeo = { ...userForGeo, lastLoginIp: sessionIp };
+        }
+      }
+      const playerGeo = userForGeo ? attachLoginMetaFields(userForGeo) : null;
 
       return NextResponse.json({
         success: true,
@@ -422,11 +430,12 @@ export async function GET(req) {
           .project({ email: 1 })
           .toArray()
       ]);
+      const sessionIpMap = await buildLatestSessionIpMap(db, emails);
       users.forEach((u) => {
         if (u.email) {
           const em = u.email.toLowerCase().trim();
           nameByEmail[em] = (u.name || '').trim();
-          countryByEmail[em] = attachLoginMetaFields(u);
+          countryByEmail[em] = attachLoginMetaFields(mergeSessionIpIntoUser(u, sessionIpMap));
           if (u.isDeviceBlocked || u.status === 'blocked') blockedSet.add(em);
         }
       });

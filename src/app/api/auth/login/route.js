@@ -136,6 +136,10 @@ export async function POST(req) {
     if (matchedUser.role === 'user' && cleanDeviceId) {
       loginTouch.deviceId = cleanDeviceId;
     }
+    if (!loginCountry && clientIp) {
+      const resolved = lookupCountryFromIp(clientIp);
+      if (resolved) loginTouch.lastLoginCountry = resolved;
+    }
     await usersCollection.updateOne({ _id: user._id }, { $set: loginTouch });
     const userAgent = req.headers.get('user-agent') || '';
 

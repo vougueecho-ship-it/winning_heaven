@@ -14,11 +14,8 @@ import {
   requireStaffPortalOrDistributor
 } from '../../../lib/staffApiAuth';
 import { hashPassword } from '../../../lib/passwordAuth';
-import {
-  attachLoginMetaFields,
-  countSharedIpsForUsers,
-  findDuplicateLoginIps
-} from '../../../lib/ipGeo';
+import { findDuplicateLoginIps } from '../../../lib/ipGeo';
+import { enrichAdminPlayerUsers } from '../../../lib/playerLoginGeo';
 
 // GET users (Admin listing, or referrals query)
 export async function GET(req) {
@@ -175,15 +172,7 @@ export async function GET(req) {
       .limit(limit)
       .toArray();
 
-    const ipCounts = await countSharedIpsForUsers(usersCollection, users, query);
-    const usersWithMeta = users.map((u) => {
-      const withMeta = attachLoginMetaFields(u);
-      const ip = withMeta.loginIp;
-      return {
-        ...withMeta,
-        sharedIpAccountCount: ip ? ipCounts[ip] || 1 : 0
-      };
-    });
+    const usersWithMeta = await enrichAdminPlayerUsers(db, usersCollection, users, query);
 
     return NextResponse.json({
       success: true,
