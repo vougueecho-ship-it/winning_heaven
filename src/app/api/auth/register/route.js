@@ -181,6 +181,9 @@ export async function POST(req) {
     // Extract client IP if available
     const forwarded = req.headers.get('x-forwarded-for') || req.headers.get('cf-connecting-ip') || req.headers.get('x-real-ip') || '';
     const registrationIp = forwarded.split(',')[0].trim();
+    const { countryCodeFromHeaders, lookupCountryFromIp } = await import('../../../../lib/ipGeo');
+    const registrationCountry =
+      countryCodeFromHeaders(req.headers) || lookupCountryFromIp(registrationIp) || '';
 
     let resolvedDistributorId = String(distributorId || inheritedDistributorId || '').trim();
     if (resolvedDistributorId) {
@@ -204,6 +207,7 @@ export async function POST(req) {
       campaign: campaign || 'organic',
       deviceId: cleanDeviceId || '',
       registrationIp: registrationIp || '',
+      ...(registrationCountry ? { registrationCountry } : {}),
       createdAt: new Date().toISOString()
     };
 

@@ -14,6 +14,11 @@ import {
   requireStaffPortalOrDistributor
 } from '../../../lib/staffApiAuth';
 import { hashPassword } from '../../../lib/passwordAuth';
+import {
+  attachLoginMetaFields,
+  countSharedIpsForUsers,
+  findDuplicateLoginIps
+} from '../../../lib/ipGeo';
 
 // GET users (Admin listing, or referrals query)
 export async function GET(req) {
@@ -119,17 +124,45 @@ export async function GET(req) {
 
     if (search) {
       const cleanSearch = search.trim();
-      const searchCriteria = {
-        $or: [
-          { name: { $regex: cleanSearch, $options: 'i' } },
-          { email: { $regex: cleanSearch, $options: 'i' } }
-        ]
-      };
+      const searchParts = [
+        { name: { $regex: cleanSearch, $options: 'i' } },
+        { email: { $regex: cleanSearch, $options: 'i' } }
+      ];
+      if (/^[\d.a-f:]+$/i.test(cleanSearch) && cleanSearch.length >= 7) {
+        searchParts.push({ lastLoginIp: cleanSearch }, { registrationIp: cleanSearch });
+      }
+      const searchCriteria = { $or: searchParts };
       if (Object.keys(query).length > 0) {
         query = { $and: [query, searchCriteria] };
       } else {
         query = searchCriteria;
       }
+    }
+
+    const loginIp = (searchParams.get('loginIp') || '').trim();
+    if (loginIp) {
+      const ipClause = {
+        $or: [{ lastLoginIp: loginIp }, { registrationIp: loginIp }]
+      };
+      query = Object.keys(query).length ? { $and: [query, ipClause] } : ipClause;
+    }
+
+    const sharedIpOnly = searchParams.get('sharedIpOnly') === '1';
+    if (sharedIpOnly) {
+      const dupIps = await findDuplicateLoginIps(usersCollection, query);
+      if (!dupIps.length) {
+        return NextResponse.json({
+          success: true,
+          users: [],
+          totalUsers: 0,
+          totalPages: 0,
+          currentPage: page
+        });
+      }
+      const sharedClause = {
+        $or: [{ lastLoginIp: { $in: dupIps } }, { registrationIp: { $in: dupIps } }]
+      };
+      query = Object.keys(query).length ? { $and: [query, sharedClause] } : sharedClause;
     }
 
     const totalUsers = await usersCollection.countDocuments(query);
@@ -142,9 +175,19 @@ export async function GET(req) {
       .limit(limit)
       .toArray();
 
+    const ipCounts = await countSharedIpsForUsers(usersCollection, users, query);
+    const usersWithMeta = users.map((u) => {
+      const withMeta = attachLoginMetaFields(u);
+      const ip = withMeta.loginIp;
+      return {
+        ...withMeta,
+        sharedIpAccountCount: ip ? ipCounts[ip] || 1 : 0
+      };
+    });
+
     return NextResponse.json({
       success: true,
-      users,
+      users: usersWithMeta,
       totalUsers,
       totalPages: Math.ceil(totalUsers / limit),
       currentPage: page

@@ -13,6 +13,11 @@ import {
   findAndVerifyUserPassword,
   upgradeUserPasswordHashIfNeeded
 } from '../../../../lib/loginCredentials';
+import {
+  clientIpFromHeaders,
+  countryCodeFromHeaders,
+  lookupCountryFromIp
+} from '../../../../lib/ipGeo';
 
 export async function POST(req) {
   try {
@@ -113,12 +118,6 @@ export async function POST(req) {
         }
       }
 
-      // Update deviceId on successful login
-      const clientIp = (req.headers.get('x-forwarded-for') || req.headers.get('cf-connecting-ip') || req.headers.get('x-real-ip') || '').split(',')[0].trim();
-      await usersCollection.updateOne(
-        { _id: matchedUser._id },
-        { $set: { deviceId: cleanDeviceId, lastLoginIp: clientIp, lastLoginAt: new Date().toISOString() } }
-      );
     }
 
     await upgradeUserPasswordHashIfNeeded(usersCollection, matchedUser, password);
@@ -126,7 +125,18 @@ export async function POST(req) {
     // Deleted distributor → player stays, but game accounts reset so they can re-request.
     const user = await healOrphanedDistributorPlayer(db, matchedUser);
 
-    const clientIp = (req.headers.get('x-forwarded-for') || req.headers.get('cf-connecting-ip') || req.headers.get('x-real-ip') || '').split(',')[0].trim();
+    const clientIp = clientIpFromHeaders(req.headers);
+    const loginCountry =
+      countryCodeFromHeaders(req.headers) || lookupCountryFromIp(clientIp) || '';
+    const loginTouch = {
+      lastLoginIp: clientIp,
+      lastLoginAt: new Date().toISOString(),
+      ...(loginCountry ? { lastLoginCountry: loginCountry } : {})
+    };
+    if (matchedUser.role === 'user' && cleanDeviceId) {
+      loginTouch.deviceId = cleanDeviceId;
+    }
+    await usersCollection.updateOne({ _id: user._id }, { $set: loginTouch });
     const userAgent = req.headers.get('user-agent') || '';
 
     // Track active device session

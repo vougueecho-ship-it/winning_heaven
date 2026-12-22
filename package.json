@@ -36,6 +36,7 @@
     "@react-oauth/google": "^0.13.5",
     "firebase-admin": "^14.2.0",
     "framer-motion": "^12.42.2",
+    "geoip-lite": "^2.0.3",
     "mongodb": "^7.4.0",
     "next": "16.2.11",
     "nodemailer": "^9.0.3",

@@ -5,6 +5,7 @@ import { registerNativeBackHandler } from '../../lib/nativeBack';
 import { ImageLightbox } from '../Modals';
 import { formatDeviceTime } from '../../lib/formatDateTime';
 import DirectChatDepositModal from './DirectChatDepositModal';
+import PlayerCountryFlag from './PlayerCountryFlag';
 import { appendSessionAuthToUrl, resolveProtectedMediaUrl } from '../../lib/staffSessionClient';
 import { secureFetch, withSessionAuthBody } from '../../lib/secureFetcher';
 
@@ -244,7 +245,9 @@ export default function SupportTab({ adminUser }) {
           })
           .map((u) => ({
             email: String(u.email || '').toLowerCase().trim(),
-            name: (u.name || '').trim() || String(u.email || '').split('@')[0]
+            name: (u.name || '').trim() || String(u.email || '').split('@')[0],
+            loginCountry: u.loginCountry || '',
+            loginCountryName: u.loginCountryName || ''
           }))
           .filter((u) => u.email);
         setPlayerHits(hits);
@@ -298,6 +301,8 @@ export default function SupportTab({ adminUser }) {
     conversations = convData.conversations.map((c) => ({
       email: String(c.email || c.userEmail || '').toLowerCase().trim(),
       name: resolveDisplayName(c.email || c.userEmail, c.name || c.playerName),
+      loginCountry: c.loginCountry || '',
+      loginCountryName: c.loginCountryName || '',
       lastMessage: c.lastMessage || '',
       timestamp: c.timestamp,
       unread: !!c.unread,
@@ -346,6 +351,8 @@ export default function SupportTab({ adminUser }) {
     conversations.push({
       email,
       name: resolveDisplayName(email, p.name),
+      loginCountry: p.loginCountry || '',
+      loginCountryName: p.loginCountryName || '',
       lastMessage: 'No messages yet — start the chat',
       timestamp: p.openedAt || new Date().toISOString(),
       unread: false,
@@ -377,6 +384,18 @@ export default function SupportTab({ adminUser }) {
       )
     : '';
 
+  const activeChatCountry =
+    activeChatData?.playerCountry ||
+    conversations.find((c) => c.email.toLowerCase() === (activeChatEmail || '').toLowerCase())?.loginCountry ||
+    openedPlayers[(activeChatEmail || '').toLowerCase()]?.loginCountry ||
+    '';
+
+  const activeChatCountryName =
+    activeChatData?.playerCountryName ||
+    conversations.find((c) => c.email.toLowerCase() === (activeChatEmail || '').toLowerCase())?.loginCountryName ||
+    openedPlayers[(activeChatEmail || '').toLowerCase()]?.loginCountryName ||
+    '';
+
   const openPlayerChat = (player) => {
     const email = String(player.email || '').toLowerCase().trim();
     if (!email) return;
@@ -385,6 +404,8 @@ export default function SupportTab({ adminUser }) {
       [email]: {
         email,
         name: resolveDisplayName(email, player.name),
+        loginCountry: player.loginCountry || '',
+        loginCountryName: player.loginCountryName || '',
         openedAt: new Date().toISOString()
       }
     }));
@@ -998,7 +1019,10 @@ export default function SupportTab({ adminUser }) {
                       color: '#fff'
                     }}
                   >
-                    <strong style={{ display: 'block', fontSize: '0.75rem' }}>{p.name}</strong>
+                    <strong style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.75rem' }}>
+                      <PlayerCountryFlag code={p.loginCountry} title={p.loginCountryName} size={18} />
+                      <span>{p.name}</span>
+                    </strong>
                     <span style={{ display: 'block', fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
                       {p.email}
                     </span>
@@ -1071,8 +1095,23 @@ export default function SupportTab({ adminUser }) {
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <strong style={{ fontSize: '0.775rem', color: '#fff', display: 'block', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap', flex: 1, marginRight: '0.5rem' }}>
-                      {chat.name}
+                    <strong
+                      style={{
+                        fontSize: '0.775rem',
+                        color: '#fff',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.35rem',
+                        textOverflow: 'ellipsis',
+                        overflow: 'hidden',
+                        whiteSpace: 'nowrap',
+                        flex: 1,
+                        marginRight: '0.5rem',
+                        minWidth: 0
+                      }}
+                    >
+                      <PlayerCountryFlag code={chat.loginCountry} title={chat.loginCountryName} size={16} />
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{chat.name}</span>
                     </strong>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
                       {chat.isBlocked && (
@@ -1180,16 +1219,27 @@ export default function SupportTab({ adminUser }) {
                 </div>
                 <div style={{ minWidth: 0, flex: 1, overflow: 'hidden' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                    <h4 style={{
-                      fontSize: '0.84rem',
-                      color: '#fff',
-                      fontWeight: 'bold',
-                      margin: 0,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap'
-                    }}>
-                      {activeChatDisplayName}
+                    <h4
+                      style={{
+                        fontSize: '0.84rem',
+                        color: '#fff',
+                        fontWeight: 'bold',
+                        margin: 0,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.4rem',
+                        minWidth: 0
+                      }}
+                    >
+                      <PlayerCountryFlag
+                        code={activeChatCountry}
+                        title={activeChatCountryName}
+                        size={20}
+                      />
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{activeChatDisplayName}</span>
                     </h4>
                     {isChatBlocked && (
                       <span style={{

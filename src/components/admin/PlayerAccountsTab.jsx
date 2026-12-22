@@ -4,12 +4,14 @@ import useSWR from 'swr';
 import { AdjustBalanceModal, AdminResetPasswordModal } from '../Modals';
 import { secureFetch, secureJsonFetcher, withSessionAuthBody } from '../../lib/secureFetcher';
 import { appendSessionAuthToUrl } from '../../lib/staffSessionClient';
+import PlayerCountryFlag from './PlayerCountryFlag';
 
 const fetcher = secureJsonFetcher;
 
 export default function PlayerAccountsTab({ adminUser, onDeleteUser }) {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [sharedIpOnly, setSharedIpOnly] = useState(false);
   const [page, setPage] = useState(1);
   const limit = 15;
 
@@ -217,9 +219,11 @@ export default function PlayerAccountsTab({ adminUser, onDeleteUser }) {
     return () => clearTimeout(handler);
   }, [search]);
 
+  const sharedQuery = sharedIpOnly ? '&sharedIpOnly=1' : '';
+
   const playerListUrl = adminUser?.distributorId
-    ? `/api/users?page=${page}&limit=${limit}&search=${encodeURIComponent(debouncedSearch)}&adminRole=${encodeURIComponent(adminUser?.role || '')}&adminDistributorId=${encodeURIComponent(adminUser.distributorId)}`
-    : `/api/users?page=${page}&limit=${limit}&search=${encodeURIComponent(debouncedSearch)}&adminRole=${encodeURIComponent(adminUser?.role || '')}&includeDistributorPlayers=1`;
+    ? `/api/users?page=${page}&limit=${limit}&search=${encodeURIComponent(debouncedSearch)}&adminRole=${encodeURIComponent(adminUser?.role || '')}&adminDistributorId=${encodeURIComponent(adminUser.distributorId)}${sharedQuery}`
+    : `/api/users?page=${page}&limit=${limit}&search=${encodeURIComponent(debouncedSearch)}&adminRole=${encodeURIComponent(adminUser?.role || '')}&includeDistributorPlayers=1${sharedQuery}`;
 
   const { data, error, mutate } = useSWR(playerListUrl, fetcher);
 
@@ -434,6 +438,51 @@ export default function PlayerAccountsTab({ adminUser, onDeleteUser }) {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
+
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '0.65rem',
+            alignItems: 'center',
+            width: '100%',
+            marginTop: '0.65rem'
+          }}
+        >
+          <label
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              fontSize: '0.75rem',
+              color: 'var(--text-muted)',
+              cursor: 'pointer'
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={sharedIpOnly}
+              onChange={(e) => {
+                setSharedIpOnly(e.target.checked);
+                setPage(1);
+              }}
+            />
+            Multiple accounts (same network)
+          </label>
+          {sharedIpOnly && (
+            <button
+              type="button"
+              className="action-row-btn"
+              style={{ width: 'auto', padding: '0.35rem 0.75rem', fontSize: '0.72rem' }}
+              onClick={() => {
+                setSharedIpOnly(false);
+                setPage(1);
+              }}
+            >
+              Clear filter
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="table-responsive">
@@ -461,10 +510,33 @@ export default function PlayerAccountsTab({ adminUser, onDeleteUser }) {
               users.map((user) => (
                 <tr key={user.email}>
                   <td>
-                    <div style={{ fontWeight: 700, color: '#fff' }}>{user.name}</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                      <PlayerCountryFlag
+                        code={user.loginCountry}
+                        title={user.loginCountryName || user.loginCountry}
+                        size={20}
+                      />
+                      <span style={{ fontWeight: 700, color: '#fff' }}>{user.name}</span>
+                      {user.sharedIpAccountCount > 1 && (
+                        <span
+                          title={`${user.sharedIpAccountCount} accounts on the same network`}
+                          style={{
+                            background: 'rgba(239,68,68,0.2)',
+                            color: '#fca5a5',
+                            padding: '0.1rem 0.35rem',
+                            borderRadius: '6px',
+                            fontSize: '0.6rem',
+                            fontWeight: 700
+                          }}
+                        >
+                          ×{user.sharedIpAccountCount}
+                        </span>
+                      )}
+                    </div>
                     {user.createdAt && (
-                      <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>
+                      <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
                         Joined {new Date(user.createdAt).toLocaleDateString()}
+                        {user.loginCountryName ? ` · ${user.loginCountryName}` : ''}
                       </div>
                     )}
                   </td>

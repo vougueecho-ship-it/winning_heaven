@@ -8,6 +8,7 @@ import { toPublicAdminPortalPath } from '../../../lib/adminPortalPath';
 import { hqSupportListMatch, resolveSupportDistributor } from '../../../lib/supportDistributor';
 import { emailsBelongingToDistributors } from '../../../lib/resolvePlayerDistributor';
 import { isDeviceBlocked, trackDeviceSession } from '../../../lib/deviceBlock';
+import { attachLoginMetaFields } from '../../../lib/ipGeo';
 import {
   authFailureResponse,
   mergeStaffAuth,
@@ -138,7 +139,24 @@ export async function GET(req) {
         ),
         db.collection('users').findOne(
           { email: emailKey },
-          { projection: { name: 1, role: 1, deviceId: 1, deviceFingerprint: 1, hardwareFingerprint: 1, lastLoginIp: 1, registrationIp: 1, userAgent: 1, isDeviceBlocked: 1, deviceBlockedAt: 1, deviceBlockReason: 1, status: 1 } }
+          {
+            projection: {
+              name: 1,
+              role: 1,
+              deviceId: 1,
+              deviceFingerprint: 1,
+              hardwareFingerprint: 1,
+              lastLoginIp: 1,
+              registrationIp: 1,
+              lastLoginCountry: 1,
+              registrationCountry: 1,
+              userAgent: 1,
+              isDeviceBlocked: 1,
+              deviceBlockedAt: 1,
+              deviceBlockReason: 1,
+              status: 1
+            }
+          }
         )
       ]);
 
@@ -234,10 +252,14 @@ export async function GET(req) {
         blockReason: blockedDeviceDoc?.reason || targetUserDoc?.deviceBlockReason || ''
       };
 
+      const playerGeo = targetUserDoc ? attachLoginMetaFields(targetUserDoc) : null;
+
       return NextResponse.json({
         success: true,
         messages: leanMessages,
         playerName,
+        playerCountry: playerGeo?.loginCountry || '',
+        playerCountryName: playerGeo?.loginCountryName || '',
         isBlocked: isChatBlocked,
         deviceInfo
       });
@@ -376,13 +398,23 @@ export async function GET(req) {
     );
 
     const nameByEmail = {};
+    const countryByEmail = {};
     const blockedSet = new Set();
     if (emails.length > 0) {
       const [users, blockedDocs] = await Promise.all([
         db
           .collection('users')
           .find({ email: { $in: emails } })
-          .project({ email: 1, name: 1, isDeviceBlocked: 1, status: 1 })
+          .project({
+            email: 1,
+            name: 1,
+            isDeviceBlocked: 1,
+            status: 1,
+            lastLoginIp: 1,
+            registrationIp: 1,
+            lastLoginCountry: 1,
+            registrationCountry: 1
+          })
           .toArray(),
         db
           .collection('blockedDevices')
@@ -394,6 +426,7 @@ export async function GET(req) {
         if (u.email) {
           const em = u.email.toLowerCase().trim();
           nameByEmail[em] = (u.name || '').trim();
+          countryByEmail[em] = attachLoginMetaFields(u);
           if (u.isDeviceBlocked || u.status === 'blocked') blockedSet.add(em);
         }
       });
@@ -420,11 +453,14 @@ export async function GET(req) {
         (g.lastMessage && String(g.lastMessage).trim()) ||
         (g.lastAttachment ? '[Image]' : '');
       const isBlocked = blockedSet.has(emailKey);
+      const geo = countryByEmail[emailKey] || {};
       return {
         email: emailKey,
         userEmail: emailKey,
         name: playerName,
         playerName,
+        loginCountry: geo.loginCountry || '',
+        loginCountryName: geo.loginCountryName || '',
         lastMessage: preview,
         timestamp: g.timestamp,
         unread: !!g.unread,
